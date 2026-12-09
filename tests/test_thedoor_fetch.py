@@ -18,6 +18,7 @@ from tlv_hunter.providers.thedoor import (
     ProviderRunError,
     ThedoorProvider,
     build_actor_input,
+    charge_cap_max_items,
     posts_newer_than,
     urllib_transport,
 )
@@ -221,6 +222,112 @@ def test_rows_at_the_cap_raise(config, apify, clock) -> None:
 def test_rows_below_the_cap_pass(config, apify, clock) -> None:
     apify.run["options"]["maxItems"] = 106
     assert len(_fetch(config, apify, clock)) == 105
+
+
+# --- #538: maxItems null since the actor renamed its primary event (2026-11-26) ---
+
+
+def _renamed_primary_event(run: dict[str, Any], price: Any = 0.0015) -> None:
+    """The run object as after 2026-11-26: `maxItems` null, the primary event a custom `result`."""
+    run["options"]["maxItems"] = None
+    events = run["pricingInfo"]["pricingPerEvent"]["actorChargeEvents"]
+    events.pop("apify-default-dataset-item")
+    events["result"] = {"eventTitle": "result", "isPrimaryEvent": True, "eventPriceUsd": price}
+
+
+def test_max_items_is_derived_from_a_run_object_in_the_documented_shape() -> None:
+    """Without `data/raw/` (the GitHub Action): only the fields the derivation reads."""
+    run = {
+        "options": {"maxItems": None, "maxTotalChargeUsd": 0.5},
+        "pricingInfo": {
+            "pricingPerEvent": {
+                "actorChargeEvents": {
+                    "apify-actor-start": {"isPrimaryEvent": False, "eventPriceUsd": 0.005},
+                    "result": {"isPrimaryEvent": True, "eventPriceUsd": 0.0015},
+                }
+            }
+        },
+    }
+    assert charge_cap_max_items(run) == 333
+    assert charge_cap_max_items({**run, "options": {"maxItems": 12}}) == 12
+    assert charge_cap_max_items({"options": None}) is None
+    assert charge_cap_max_items({}) is None
+
+
+@pytest.mark.raw_fixtures
+def test_max_items_is_the_stated_one_when_the_run_states_it() -> None:
+    run = load_spike_1_1a("_run")
+    assert charge_cap_max_items(run) == 333
+    run["options"]["maxItems"] = 7
+    assert charge_cap_max_items(run) == 7
+
+
+@pytest.mark.raw_fixtures
+def test_a_null_max_items_is_derived_from_the_cap_and_the_primary_events_price() -> None:
+    run = load_spike_1_1a("_run")
+    _renamed_primary_event(run)
+    assert charge_cap_max_items(run) == 333  # floor(0.5 / 0.0015), as Apify derived it
+    del run["options"]["maxItems"]
+    assert charge_cap_max_items(run) == 333
+    run["options"]["maxTotalChargeUsd"] = 0.45
+    assert charge_cap_max_items(run) == 300  # exact in decimal, not 299 by float division
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda run: run["options"].pop("maxTotalChargeUsd"),
+        lambda run: run["options"].update(maxTotalChargeUsd=None),
+        lambda run: run.pop("pricingInfo"),
+        lambda run: run["pricingInfo"]["pricingPerEvent"]["actorChargeEvents"]["result"].update(
+            isPrimaryEvent=False
+        ),
+        lambda run: run["pricingInfo"]["pricingPerEvent"]["actorChargeEvents"]["result"].update(
+            eventPriceUsd=None
+        ),
+        lambda run: run["pricingInfo"]["pricingPerEvent"]["actorChargeEvents"]["result"].update(
+            eventPriceUsd={"tiers": []}
+        ),
+        lambda run: run["pricingInfo"]["pricingPerEvent"]["actorChargeEvents"][
+            "apify-actor-start"
+        ].update(isPrimaryEvent=True),
+    ],
+    ids=["no cap", "null cap", "no pricing", "no primary", "no price", "tiered", "two primaries"],
+)
+@pytest.mark.raw_fixtures
+def test_max_items_that_cannot_be_derived_is_none(spoil) -> None:
+    run = load_spike_1_1a("_run")
+    _renamed_primary_event(run)
+    spoil(run)
+    assert charge_cap_max_items(run) is None
+
+
+def test_a_null_max_items_derived_still_fails_a_run_at_the_cap(config, apify, clock) -> None:
+    _renamed_primary_event(apify.run)
+    apify.run["options"]["maxTotalChargeUsd"] = 0.1575  # 105 rows at $0.0015
+    with pytest.raises(ProviderRunError, match="maxItems 105"):
+        _fetch(config, apify, clock)
+
+
+def test_a_null_max_items_derived_passes_a_run_below_the_cap(config, apify, clock, caplog) -> None:
+    _renamed_primary_event(apify.run)
+    with caplog.at_level(logging.INFO):
+        assert len(_fetch(config, apify, clock)) == 105
+    assert "options.maxItems is None; derived 333 from the charge cap" in caplog.text
+
+
+def test_a_null_max_items_not_derivable_passes_the_run_with_a_warning(
+    config, apify, clock, caplog
+) -> None:
+    _renamed_primary_event(apify.run, price=None)
+    with caplog.at_level(logging.WARNING):
+        posts = _fetch(config, apify, clock)
+    assert len(posts) == 105
+    (warning,) = [r for r in caplog.records if "maxItems" in r.getMessage()]
+    assert warning.levelno == logging.WARNING
+    assert (
+        "cannot be derived" in warning.getMessage() and "check is skipped" in warning.getMessage()
+    )
 
 
 # --- rows ------------------------------------------------------------------------------------

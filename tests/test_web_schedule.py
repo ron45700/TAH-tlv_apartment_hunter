@@ -187,3 +187,49 @@ def test_each_run_shows_its_source(
     yad2 = {"source": "yad2", "apify_run_id": None, "charged_events": None, "window_since": None}
     runs.add_run(run_record(**yad2, started_at=clock.now, finished_at=clock.now))
     assert [run["source"] for run in schedule(ron)["runs"]] == ["yad2"]
+
+
+def test_while_facebook_is_paused_the_page_shows_rons_line_in_place_of_the_next_run(
+    ron: TestClient,  # noqa: F811
+    store: AdminStore,  # noqa: F811
+    clock: Clock,  # noqa: F811
+) -> None:
+    """#539, #541: three failed runs that reached Apify; a run now that failed before reaching it
+    keeps the line; one that succeeds removes it and the next run is back."""
+    runs = SqliteRunStore(store.db)
+    for n in range(3):
+        at = clock.now - timedelta(minutes=90 - 30 * n)
+        runs.add_run(
+            run_record(
+                run_id=f"failed{n}",
+                started_at=at,
+                finished_at=at + timedelta(minutes=2),
+                status="failed",
+                failure_kind="TypeError: boom",
+            )
+        )
+    answer = schedule(ron)
+    line = "איסוף הפוסטים מפייסבוק מושהה. לחץ 'הרצה עכשיו' כדי להחזיר את תזמון הריצות."
+    assert answer["facebook_paused"] == line and answer["next_run"] is None
+    runs.add_run(
+        run_record(
+            run_id="manual-403",
+            trigger="manual",
+            started_at=clock.now - timedelta(minutes=5),
+            finished_at=clock.now - timedelta(minutes=5),
+            status="failed",
+            failure_kind="ApifyApiError: POST /v2/actors/x/runs -> HTTP 403",
+            apify_run_id=None,
+        )
+    )
+    assert schedule(ron)["facebook_paused"] == line
+    runs.add_run(
+        run_record(
+            run_id="manual-ok",
+            trigger="manual",
+            started_at=clock.now - timedelta(minutes=3),
+            finished_at=clock.now - timedelta(minutes=1),
+        )
+    )
+    answer = schedule(ron)
+    assert answer["facebook_paused"] is None and answer["next_run"] is not None

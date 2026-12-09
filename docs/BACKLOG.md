@@ -7,7 +7,7 @@ is approved*. `SESSION_LOG.md` records *what happened*. None of them tracks whet
 actually reached the code, which is how decisions #37 and #38 were approved on 2026-09-14 and were
 still unimplemented on 2026-10-02.
 
-**Last updated:** 2026-10-25 (round 51)
+**Last updated:** 2026-12-09 (round 55)
 
 ## Rules
 
@@ -110,6 +110,21 @@ were clean, no block; Y1 and Y3 VERIFIED; DoD 1 and 2 running (item 15). Two new
 **Round 51 (2026-10-25): item 18 decided (#536, options A and C) and built: a 400 `invalid_prompt` fails that post
 only and the pass goes on; OpenAI's message and request id are logged. Deployed by Ron when he chooses (no backup
 needed).**
+**Round 52 (2026-10-25): a design round, demos only (Ron approved). Impeccable's PRODUCT.md written (gitignored, with
+DESIGN.md and `.impeccable/`); a critique of today's site (24/40); two static demo directions in `data/mock/design_a/`
+("לוח", the classifieds) and `data/mock/design_b/` ("העיר הלבנה"), each with its own card field order. Nothing in the
+real site changed. Ron picks a direction and the order (item 17).**
+**Round 53 (2026-10-26): Ron found round 52's two demos too close to today's site and freed the design (only the information,
+the tiers' distinguishability, the actions, RTL, AA, one-handed use and a 20-post scan stay fixed). Three bold demos:
+`data/mock/design_c/` ("לילה", dark immersive), `design_d/` ("גיליון", editorial magazine), `design_e/` ("פסים", tier
+bands); each critiqued and fixed. Nothing in the real site changed. Ron picks a direction (item 17).**
+**Round 54 (2026-11-17): the watermark buffer 15 → 5 minutes (#537), after Apify's token rotation.**
+**Round 55 (2026-12-09): the actor's pricing record changed on 2026-11-26 and Apify returns `options.maxItems` null; every
+run failed after Apify charged it, 72 runs, $16.70, the plan used up. Built: `maxItems` derived from the cap and the
+primary event's price, never failing a charged run (#538); Facebook's scheduled runs pause after 3 failed runs in a row
+that reached Apify, one alert, "run now" resumes (#539); the first run after the fix left as is (#540); then, on the
+report, the pause held until a Facebook run succeeds, one alert per failed "run now", and Ron's line on the schedule
+page and in the alert (#541). The deploy is Ron's, before the Apify cycle resets on 2026-12-24 (item 19).**
 
 | # | Item | Source | Needs |
 |---|---|---|---|
@@ -123,7 +138,8 @@ needed).**
 | 14 | **Ron checks v6 streets on real alerts** (#484): instructions version 6 copies a street with its house number; no regression run was made for it (Ron's decision). On the next real alerts, a multi-area post whose text gives a number should show "- רחוב: <street> <number>" with no " (מיקום מדויק לא ודאי)". A number written apart from the name is kept with it, and a number not in the text is dropped with the name kept (#486, amending #162); watch the classify log's dropped-names line for streets still dropped. Stored posts keep their version-5 streets (no reclassify) | `DECISIONS.md` #484, #486 | Ron, on the next alerts |
 | 15 | **Yad2 (phase 6, `docs/PHASE_6.md`)**: decisions #489–#535; every build step built and **DEPLOYED 2026-10-25** (§6.17), Yad2 turned on from the schedule page; the bootstrap and two runs clean, no block; `ASSUMPTIONS.md` Y1 and Y3 VERIFIED. **DoD 1 and 2 are RUNNING, not done:** two days unattended at its rhythm, and Ron's reading of real Yad2 cards and alerts (#511). Not yet seen: a block (DoD 3), a bump, a Yad2 alert, the 06:00 run's length (#526). Open beside it: item 17 | `DECISIONS.md` #60, #489–#535 | Ron: the two days; his reading of the cards |
 | 16 | **A separate later round (not round 42): "Ron" becomes "the owner" across `docs/`.** Mechanical, the content unchanged; a quote of Ron's becomes "the owner's words". `README.md` already names neither (round 42: "user" and "admin" only) | Ron, round 42 | A round of its own, when Ron schedules it |
-| 17 | **Card field order changed in round 49 (all sources); Ron gives the order he wants in a later design round.** Not changed now | Ron, 2026-10-25, looking at a Yad2 card on the site. Round 49's card diff (`cc8ec97`, `frontend/src/components/Card.tsx` and `card.css`) adds the source pill at the end of the kind row (#533) and makes the link's words and a Yad2 card's location line depend on the source (#534); it moves no field, so which fields moved is for Ron to point out | Ron: the order, in a design round |
+| 17 | **The card's look and field order ride with the design rounds (52, 53).** Round 53's three free directions (`SESSION_LOG.md`, round 53) supersede round 52's A and B, which stay for comparison. Each layout departure from #303–#315, #332–#343 and #350 is listed in round 53's entry; choosing one reopens those decisions as one approval. Nothing in `frontend/` changed | Ron, 2026-10-25/26 | Ron: a direction (C, D, E or a mix); then a plan round for the build (the departures recorded as decisions, the fonts as `@fontsource` packages) |
+| 19 | **Deploy round 55 (#538–#541) before 2026-12-24**, when the Apify cycle resets: the images and a restart of the `scheduler`, the `bot` and the `site` (the schedule page's pause line); no store write, no backup needed. Until the reset, Facebook runs keep failing on their start (free; no pause: they never reach Apify, #539); the bot's restart sends the standing 3-failed-runs alert once more. After the reset, the first run asks back to 2026-11-26, about $0.46 once (#540); watch its log for "derived 333 from the charge cap". Then watch the next real alerts and digest | `DECISIONS.md` #538–#541; `SESSION_LOG.md` round 55 | Ron: the deploy, then the first run's log |
 
 ### For phase 3 (`DECISIONS.md` #214, #225)
 
@@ -179,7 +195,7 @@ Approved by Ron, 2026-10-04. No code until the phase or gate named.
 | Measure a week of real runs before concluding on volume and monthly cost. Run A, a weekday, returned 212 rows in 24 h with two groups cut off at 50, against the ~125–150 estimated from weekend data (`ASSUMPTIONS.md` P7); the ~$12–16/month Ron accepted may be low. Approved by Ron, 2026-10-04 | Before any conclusion on volume or cost; each run is paid and approved by Ron |
 | A daily wide run covering 24 h, about $5/month, to heal a per-group miss within a day (`DECISIONS.md` #78 W1) | Not in Phase 5's plan (`PHASE_5.md` §5.4): Ron, if he wants it |
 | Detect a group that fails inside a successful run from the run log, and hold back only that group (`DECISIONS.md` #78 W4). Needs the run-log endpoint verified under the `external-contract-verification` skill, one small test run against an unreachable group (about $0.01; Ron approves it when planned), and `fetch()` returning per-group status (a provider contract change). Rests on P13, ASSUMED | Its own task, when Ron schedules it |
-| Groups × `max_posts` must stay below the charge cap's `maxItems` (333 at $0.50); a seventh group at 50 crosses it (`DECISIONS.md` #78 W3) | Planning group editing (phase 7) |
+| Groups × `max_posts` must stay below the charge cap's `maxItems` (333 at $0.50; derived by `fetch()` since Apify returns it null, #538); a seventh group at 50 crosses it (`DECISIONS.md` #78 W3) | Planning group editing (phase 7) |
 | Adding a group needs a way to create its `GroupWatermark` without a full bootstrap; outside bootstrap a configured group with no record raises (`DECISIONS.md` #78 W7) | Planning group editing (phase 7) |
 | The first real refusal, 429, 5xx or timeout from the model is captured into `data/raw/`, and the documentation-based tests compared with it (`DECISIONS.md` #181, `ASSUMPTIONS.md` O13) | When it happens |
 | The card's main time is the last publication (the latest repost), shown relative: minutes up to an hour, hours up to 24 h, days after that; earlier publications are in the repost log (`DECISIONS.md` #122). Approved by Ron, 2026-10-05 | Phase 3 UI design |

@@ -29,7 +29,11 @@ Each source's timer and failure count read its own runs only.
 
 Each command's output, and the scheduler's lines, go to stdout (`docker logs`) and to
 `data/measure/scheduler.<date>.log`, in `measure_day.sh`'s form. 3 failed collection runs in a row
-are logged and it goes on (the bot's failure alert reads the run records, point 10). **A stop
+are logged and it goes on (the bot's failure alert reads the run records, point 10), **unless each
+of the 3 reached Apify (#539): then no scheduled Facebook run starts** (the pause, `schedule.py`;
+the bot alerts the admin once, and once per failed "run now", #541). A "run now" asked after the
+newest finished Facebook run starts one; one asked before it is not started. Only a Facebook run
+that succeeds ends the pause (#541). Yad2 and retention go on. **A stop
 (SIGTERM) lets the running command finish** (the commands run in their own session), then it starts
 nothing more. The rule for Ron: stop the scheduler before any manual job command (#140).
 
@@ -48,7 +52,7 @@ from typing import Protocol, TextIO
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from tlv_hunter.config.yaml_config import YamlConfig
-from tlv_hunter.contracts.run_record import RunRecord, Trigger
+from tlv_hunter.contracts.run_record import RunRecord, RunSource, Trigger
 from tlv_hunter.contracts.schedule_settings import (
     INTERVAL_MINUTES,
     SCHEDULE_SETTINGS_SCHEMA_VERSION,
@@ -58,13 +62,16 @@ from tlv_hunter.jobs.common import CONFIG_ROOT, REPO_ROOT, SQLITE_FILENAME
 from tlv_hunter.schedule import (
     DEFAULT_INTERVAL_MINUTES,
     DEFAULT_QUIET,
+    PAUSE_AFTER,
     ZONE,
+    facebook_pause,
     in_quiet_hours,
     next_run,
     parse_hh_mm,
     quiet_end,
     rhythm_of,
     run_now_pending,
+    run_now_resumes,
     timer_base,
     yad2_rhythm_of,
 )
@@ -101,7 +108,9 @@ class Stop(Protocol):
 class Runs(Protocol):
     """What the scheduler reads and writes of Gate G (`SqliteRunStore`)."""
 
-    def recent_runs(self, limit: int | None = None) -> list[RunRecord]: ...
+    def recent_runs(
+        self, limit: int | None = None, *, source: RunSource | None = None
+    ) -> list[RunRecord]: ...
 
     def get_settings(self) -> ScheduleSettings | None: ...
 
@@ -215,6 +224,7 @@ class Scheduler:
         yad2_words = self._yad2_words(settings)
         retention_for: datetime | None = None  # the end of the quiet hours it ran in
         quiet_logged = False
+        pause_logged: str | None = None  # the newest failure of the pause last logged
         while not stop.is_set():
             settings = self._settings()
             rhythm = rhythm_of(settings)
@@ -224,9 +234,18 @@ class Scheduler:
                 self._line(f"===== {yad2_words}")
             now = self._clock()
             recent = self._runs.recent_runs(RECENT_RUNS)
+            # Facebook's own newest runs: Yad2's runs during a pause must not push them out, and
+            # the manual runs that failed before reaching Apify are passed over (#541).
+            pause = facebook_pause(self._runs.recent_runs(RECENT_RUNS, source="facebook"))
             if run_now_pending(settings, recent, handled, now):
                 handled = settings.run_now_requested_at
                 assert handled is not None
+                if pause is not None and not run_now_resumes(settings, pause):
+                    self._line(
+                        f"===== run now, asked {self._israel(handled, '%H:%M:%S')}, before the "
+                        "pause's last run ended: not started; Facebook stays paused"
+                    )
+                    continue
                 self._line(f"===== run now, asked {self._israel(handled, '%H:%M:%S')} on the site")
                 if self._cycle("manual", stop) == 0:
                     base = now
@@ -246,8 +265,20 @@ class Scheduler:
                     self._job("retention", *(("--apply",) if self._retention_apply else ()))
                     continue
                 waits.append(end)
+            elif pause is not None:
+                quiet_logged = False
+                if pause_logged != pause.run_id:
+                    pause_logged = pause.run_id
+                    self._line(
+                        f"===== Facebook paused: {PAUSE_AFTER} runs in a row failed after "
+                        f"reaching Apify (the last run: {pause.failure_kind}); no scheduled "
+                        "Facebook run until a run now on the site succeeds"
+                    )
             else:
                 quiet_logged = False
+                if pause_logged is not None:
+                    pause_logged = None
+                    self._line("===== Facebook resumed: the pause no longer holds")
                 last = _latest(timer_base(recent), base)
                 due = next_run(last, rhythm, self._zone, now)
                 if now >= due:
@@ -271,7 +302,9 @@ class Scheduler:
                     yad2_base = now
                     continue
                 waits.append(due)
-            seconds = min((moment - now).total_seconds() for moment in waits)
+            seconds = min(
+                ((moment - now).total_seconds() for moment in waits), default=POLL_SECONDS
+            )
             if stop.wait(min(POLL_SECONDS, max(seconds, 0))):
                 break
         self._line(f"===== scheduler stopped {self._israel(self._clock())}")
@@ -306,7 +339,7 @@ class Scheduler:
             if self._failed >= MAX_FAILED_COLLECTIONS:
                 self._line(
                     f"===== {self._failed} failed collection runs in a row: the next run goes on "
-                    "(look at the log; the bot alerts the admin)"
+                    "unless they reached Apify (look at the log; the bot alerts the admin)"
                 )
         # A stop during run_once ends it there: its posts wait for the next classify_pending.
         if not stop.is_set():

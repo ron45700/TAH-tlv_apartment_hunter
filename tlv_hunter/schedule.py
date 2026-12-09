@@ -14,6 +14,12 @@ The quiet hours are Israel local time (`Asia/Jerusalem`); converting is the sche
 runs only. Yad2's rhythm is a `Rhythm` too: its interval, and as its quiet hours the complement of
 its daytime hours (from `yad2_hours_until` to `yad2_hours_from`), so every rule here applies to it
 unchanged; `None` when its three settings are `None` (no Yad2 runs).
+
+**The pause (DECISIONS.md #539, #541):** after `PAUSE_AFTER` failed Facebook runs in a row that
+each reached Apify, no scheduled Facebook run starts. Only the admin's "run now", asked after the
+newest finished Facebook run, starts one; the pause ends only when a Facebook run succeeds. A
+manual run that failed before reaching Apify is passed over: it neither ends the pause nor breaks
+the streak (#541). Yad2 is not paused.
 """
 
 from collections.abc import Iterable
@@ -32,6 +38,10 @@ DEFAULT_QUIET = ("00:00", "07:00")
 YAD2_DEFAULTS = (60, "06:00", "23:00")
 # A "run now" older than this is not started (the scheduler was down when it was asked).
 RUN_NOW_FRESH = timedelta(minutes=15)
+# Facebook's scheduled runs pause after this many failed runs in a row that reached Apify (#539).
+PAUSE_AFTER = 3
+# Ron's words for the pause, on the schedule page and in the bot's alert (#541).
+PAUSED_LINE = "איסוף הפוסטים מפייסבוק מושהה. לחץ 'הרצה עכשיו' כדי להחזיר את תזמון הריצות."
 
 
 @dataclass(frozen=True)
@@ -113,6 +123,35 @@ def run_now_pending(
     if asked is None or asked == handled or now - asked > RUN_NOW_FRESH:
         return False
     return not any(run.trigger == "manual" and run.started_at >= asked for run in runs)
+
+
+def facebook_pause(runs: Iterable[RunRecord]) -> RunRecord | None:
+    """The pause of Facebook's scheduled runs (#539, #541): when the newest `PAUSE_AFTER` finished
+    Facebook runs, passing over the manual ones that failed before reaching Apify, all failed and
+    each reached Apify (it has an `apify_run_id`, so it was charged), the newest finished Facebook
+    run (a passed-over one included); otherwise `None`. A *scheduled* failure that never reached
+    Apify (an HTTP error on the start, the plan's cap) breaks the streak, so the server's history
+    of such failures pauses nothing. `runs` newest first, any sources; the caller reads enough of
+    Facebook's. Read from the records alone, so the scheduler, the bot and the site agree."""
+    finished = [run for run in runs if run.source == "facebook" and run.status != "running"]
+    counted = [run for run in finished if not _manual_before_apify(run)]
+    newest = counted[:PAUSE_AFTER]
+    if len(newest) == PAUSE_AFTER and all(
+        run.status == "failed" and run.apify_run_id is not None for run in newest
+    ):
+        return finished[0]
+    return None
+
+
+def _manual_before_apify(run: RunRecord) -> bool:
+    return run.trigger == "manual" and run.status == "failed" and run.apify_run_id is None
+
+
+def run_now_resumes(settings: ScheduleSettings, pause: RunRecord) -> bool:
+    """A "run now" is started in a pause when it was asked after the newest finished Facebook run
+    ended (#539); the pause ends if that run succeeds (#541)."""
+    asked = settings.run_now_requested_at
+    return asked is not None and pause.finished_at is not None and asked > pause.finished_at
 
 
 def running(runs: Iterable[RunRecord]) -> RunRecord | None:

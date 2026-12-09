@@ -54,8 +54,10 @@ from tlv_hunter.postmodel.seen import seen_listing
 from tlv_hunter.schedule import (
     DEFAULT_INTERVAL_MINUTES,
     DEFAULT_QUIET,
+    PAUSED_LINE,
     YAD2_DEFAULTS,
     ZONE,
+    facebook_pause,
     in_quiet_hours,
     next_run,
     rhythm_of,
@@ -704,7 +706,9 @@ def _schedule_json(
     in_progress = running(recent)
     zone = ZoneInfo(ZONE)
     rhythm = rhythm_of(settings)
-    upcoming = None if in_progress else next_run(timer_base(recent), rhythm, zone, now)
+    # While Facebook is paused (#539, #541) the page shows Ron's line in place of a next run.
+    paused = facebook_pause(runs.recent_runs(RECENT_RUNS, source="facebook")) is not None
+    upcoming = None if in_progress or paused else next_run(timer_base(recent), rhythm, zone, now)
     yad2 = yad2_rhythm_of(settings)
     yad2_upcoming = (
         None
@@ -723,6 +727,7 @@ def _schedule_json(
         "in_quiet_hours": in_quiet_hours(now, rhythm, zone),
         "running": None if in_progress is None else _run_json(in_progress),
         "next_run": None if upcoming is None else upcoming.isoformat(),
+        "facebook_paused": PAUSED_LINE if paused else None,
         "run_now_waiting": run_now_pending(settings, recent, None, now),
         "yad2": None
         if yad2 is None

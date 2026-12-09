@@ -115,6 +115,7 @@ class Watch:
             pending,
             self.silences(snapshot, now),
             yad2=None if (settings := self.settings()) is None else yad2_rhythm_of(settings),
+            facebook_runs=self.runs.recent_runs(RECENT_RUNS, source="facebook"),
         )
 
     def digest(self, start: datetime, end: datetime) -> Digest:

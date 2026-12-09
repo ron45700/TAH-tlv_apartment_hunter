@@ -137,6 +137,17 @@ items omit `width` and `height` too (9 in spike 1.1a), so the keys are never ass
   carries `usageTotalUsd` and `chargedEventCounts` (preliminary right after the run ends,
   `ASSUMPTIONS.md` P19). The sync call (`run-sync-get-dataset-items`) is not used: it returns no
   run ID. `maxTotalChargeUsd` caps the cost of a run.
+- **The cap's `maxItems`, and the actor's pricing record of 2026-11-26** (`DECISIONS.md` #538). Until then Apify set
+  the run object's `options.maxItems` from the cap: floor(`maxTotalChargeUsd` / the primary event's `eventPriceUsd`),
+  333 at $0.50 and $0.0015 (the saved runs of 2026-10-04: `pricingInfo.pricingPerEvent.actorChargeEvents` holds
+  `apify-default-dataset-item`, `isPrimaryEvent: true`, `eventPriceUsd` 0.0015, and `apify-actor-start`). On
+  2026-11-26 at 14:55 UTC the actor replaced its primary event with a custom `result`, at the same price, and from then
+  Apify returns `options.maxItems` **null** on our runs (`8Nd34bIC1hoDSEoP4` at 14:30 UTC: 333;
+  `HKCSDHlqgT9eqScK9` at 15:00 UTC: null, the primary event `result` with `eventPriceUsd` 0.0015, `pricingInfo.createdAt`
+  2026-11-26T14:55:51Z; read by the review chat from the Apify API, no fixture saved; `ASSUMPTIONS.md` P17b). `fetch()`
+  derives it the same way when it is missing (#538). The cost of the bug: 72 failed runs over two days, each asking back
+  to 2026-11-26 (up to 225 rows, $0.34 a run), $16.70 in all, the $19 plan used up (#538's context); hence the pause
+  of #539 and #541.
 - **Our scheduler, not Apify's.** Apify's scheduler injects static input; `postsNewerThan` changes
   every run.
 - **One run for all groups.** `postsNewerThan` is one value per run. The run's window starts at

@@ -189,6 +189,8 @@ export interface ScheduleAnswer {
   in_quiet_hours: boolean
   running: RunRow | null
   next_run: string | null
+  /** Ron's line while Facebook's scheduled runs are paused (DECISIONS.md #539, #541), else null. */
+  facebook_paused: string | null
   run_now_waiting: boolean
   /** Yad2's rhythm (#515, #529); null while Yad2 is off. */
   yad2: Yad2Rhythm | null

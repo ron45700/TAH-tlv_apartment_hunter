@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Protocol
 
 from pydantic import ValidationError
@@ -109,6 +110,41 @@ def run_charges(run: dict[str, Any]) -> RunCharges:
     )
 
 
+def _flat_number(value: Any) -> Decimal | None:
+    """A positive JSON number as a `Decimal` (from its text, so 0.5 / 0.0015 floors to 333)."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        return None
+    return Decimal(str(value))
+
+
+def charge_cap_max_items(run: dict[str, Any]) -> int | None:
+    """The rows at which the charge cap may have cut the dataset (#71, #538): the run's
+    `options.maxItems` when it states one; otherwise derived as Apify derived it, floor of
+    `options.maxTotalChargeUsd` / the `eventPriceUsd` of the one event marked `isPrimaryEvent` in
+    the run's `pricingInfo.pricingPerEvent.actorChargeEvents`. Since the actor renamed its primary
+    event on 2026-11-26, Apify returns `maxItems` null. `None` when it cannot be derived."""
+    options = run.get("options")
+    options = options if isinstance(options, dict) else {}
+    stated = options.get("maxItems")
+    if type(stated) is int:
+        return stated
+    cap = _flat_number(options.get("maxTotalChargeUsd"))
+    pricing = run.get("pricingInfo")
+    per_event = pricing.get("pricingPerEvent") if isinstance(pricing, dict) else None
+    events = per_event.get("actorChargeEvents") if isinstance(per_event, dict) else None
+    if not isinstance(events, dict):
+        return None
+    primary = [
+        event
+        for event in events.values()
+        if isinstance(event, dict) and event.get("isPrimaryEvent") is True
+    ]
+    price = _flat_number(primary[0].get("eventPriceUsd")) if len(primary) == 1 else None
+    if cap is None or price is None:
+        return None
+    return int(cap // price)
+
+
 def get_run(token: str, apify_run_id: str, transport: "Transport | None" = None) -> dict[str, Any]:
     """One free read of a run object, `GET /v2/actor-runs/{runId}` (the token in the header)."""
     if not token:
@@ -206,8 +242,26 @@ class ThedoorProvider:
 
         items = self._call("GET", f"/datasets/{run['defaultDatasetId']}/items?format=json")
         self.last_run = replace(self.last_run, rows=len(items))
-        max_items = run["options"]["maxItems"]
-        if len(items) >= max_items:
+        # A missing optional field of a run Apify already charged never fails the run (#538):
+        # groups × max_posts stays under the cap (#78 W3), so the check is only skipped.
+        max_items = charge_cap_max_items(run)
+        options = run.get("options")
+        stated = options.get("maxItems") if isinstance(options, dict) else None
+        if max_items is None:
+            logger.warning(
+                "apify_run %s: options.maxItems is %r and cannot be derived from the charge cap "
+                "and the primary event's price; the rows-at-the-cap check is skipped",
+                run_id,
+                stated,
+            )
+        elif stated != max_items:
+            logger.info(
+                "apify_run %s: options.maxItems is %r; derived %d from the charge cap",
+                run_id,
+                stated,
+                max_items,
+            )
+        if max_items is not None and len(items) >= max_items:
             raise ProviderRunError(
                 f"apify_run {run_id} returned {len(items)} rows, at the charge cap's maxItems "
                 f"{max_items}; the dataset may be cut off"

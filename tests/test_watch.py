@@ -30,7 +30,7 @@ from tlv_hunter.contracts.group_watermark import GroupWatermark
 from tlv_hunter.jobs import send_test_digest
 from tlv_hunter.jobs.bot import watch_over
 from tlv_hunter.notify.alert import RLM, reference_area_words
-from tlv_hunter.schedule import Rhythm
+from tlv_hunter.schedule import PAUSED_LINE, Rhythm
 from tlv_hunter.state.runs import SqliteRunStore
 from tlv_hunter.state.sqlite import SqliteWatermarkStore
 from tlv_hunter.store.sqlite import SqliteRepository
@@ -83,13 +83,16 @@ def test_a_group_is_suspect_from_half_its_threshold_and_silent_at_it() -> None:
 # --- the problems (point 10 A) ---
 
 
-def finished(n: int, at: datetime, *, failed: bool = False):
+def finished(n: int, at: datetime, *, failed: bool = False, charged: bool = False):
+    """A Facebook run. A failed one never reached Apify (no Apify run id) unless `charged`: three
+    charged failures pause Facebook (#539), a different problem."""
     return run_record(
         run_id=f"r{n}",
         started_at=at,
         finished_at=at + timedelta(minutes=2),
         status="failed" if failed else "succeeded",
         failure_kind="ProviderRunError: boom" if failed else None,
+        apify_run_id=None if failed and not charged else f"apify{n}",
     )
 
 
@@ -153,7 +156,9 @@ def snapshot_of(store: TiedStore):  # noqa: F811
 
 
 def test_the_digest_counts_the_window_and_names_failures_and_silences(store: TiedStore) -> None:  # noqa: F811
-    failed = finished(9, T0, failed=True).model_copy(update={"failure_kind": "<boom & co>"})
+    failed = finished(9, T0, failed=True, charged=True).model_copy(
+        update={"failure_kind": "<boom & co>"}
+    )
     settled = finished(8, T0 - timedelta(minutes=30)).model_copy(
         update={"cost_usd": 0.023, "cost_settled_at": T0, "apify_run_id": "a8"}
     )
@@ -501,3 +506,92 @@ def test_no_run_is_not_judged_while_a_run_of_either_source_is_in_progress() -> N
     )
     runs = [live, finished(1, israel(18, 23, 30))]
     assert keys(problems(runs, RHYTHM, ZONE, israel(19, 7, 25), [], [], yad2=YAD2_RHYTHM)) == []
+
+
+# --- the pause (DECISIONS.md #539) ---
+
+
+def charged_failures(newest: datetime, count: int = 3, first: int = 1) -> list:
+    return [finished(first + count - 1 - i, newest - timedelta(minutes=30 * i), failed=True,
+                     charged=True) for i in range(count)]  # fmt: skip
+
+
+def test_three_charged_failures_are_one_pause_problem_in_place_of_failed_runs() -> None:
+    runs = charged_failures(israel(18, 10, 0))
+    (found,) = problems(runs, RHYTHM, ZONE, israel(18, 10, 10), [], [])
+    assert found.key == "facebook_paused"
+    assert found.text.startswith(PAUSED_LINE) and "ProviderRunError: boom" in found.text
+    mixed = [runs[0], finished(9, israel(18, 9, 30), failed=True), runs[2]]
+    assert keys(problems(mixed, RHYTHM, ZONE, israel(18, 10, 10), [], [])) == ["failed_runs"]
+
+
+def test_no_no_run_problem_while_facebook_is_paused() -> None:
+    runs = charged_failures(israel(18, 10, 0))
+    later = israel(18, 15, 0)  # ten intervals with no Facebook run: the pause, not a dead scheduler
+    assert keys(problems(runs, RHYTHM, ZONE, later, [], [])) == ["facebook_paused"]
+
+
+def test_facebooks_own_runs_keep_the_pause_however_many_yad2_runs_follow() -> None:
+    fb = charged_failures(israel(18, 9, 0))
+    yad2 = [yad2_run(n, israel(18, 10, 0) + timedelta(minutes=60 * n)) for n in range(60)][::-1]
+    mixed = (yad2 + fb)[:50]  # what a read of the newest 50 of both sources holds
+    now = israel(20, 12, 0)
+    assert "facebook_paused" not in keys(problems(mixed, RHYTHM, ZONE, now, [], []))
+    found = problems(mixed, RHYTHM, ZONE, now, [], [], yad2=YAD2_RHYTHM, facebook_runs=fb)
+    assert keys(found) == ["facebook_paused"]
+
+
+def test_the_pause_is_alerted_once_and_cleared_by_a_success(
+    store: TiedStore,  # noqa: F811
+) -> None:
+    linked_ron(store)
+    clock = Moment(israel(13, 7, 30))
+    runs = SqliteRunStore(store.db)
+    for run in charged_failures(clock.now - timedelta(minutes=10))[::-1]:
+        runs.add_run(run)
+    bot, fake = watching_bot(store, clock)
+
+    def alerts() -> list[str]:
+        return [m["text"] for m in fake.of("sendMessage") if m["text"].startswith(FAILURE_HEAD)]
+
+    bot.watch_collection()
+    for minutes in (5, 30, 60, 180):  # the slots that pass while paused
+        clock.now = israel(13, 7, 30) + timedelta(minutes=minutes)
+        bot.watch_collection()
+    assert len(alerts()) == 1
+    assert "איסוף הפוסטים מפייסבוק מושהה" in alerts()[0]
+    assert "3 ריצות איסוף אחרונות נכשלו" not in alerts()[0]
+    assert "המתזמן לא רץ" not in "".join(alerts())
+
+    def manual(n: int, minutes: int, *, charged: bool, kind: str):
+        at = clock.now + timedelta(minutes=minutes)
+        record = finished(n, at, failed=True, charged=charged)
+        return record.model_copy(update={"trigger": "manual", "failure_kind": kind})
+
+    # #541: each failed run now is one alert with its reason, the pause still standing
+    runs.add_run(manual(10, 1, charged=True, kind="ProviderRunError: again"))
+    bot.watch_collection()
+    bot.watch_collection()
+    assert len(alerts()) == 2
+    assert "ההרצה הידנית נכשלה: ProviderRunError: again" in alerts()[1]
+    runs.add_run(manual(11, 10, charged=False, kind="ApifyApiError: HTTP 403"))
+    bot.watch_collection()
+    assert len(alerts()) == 3 and "HTTP 403" in alerts()[2]
+    assert "איסוף הפוסטים מפייסבוק מושהה" not in alerts()[2].split("ההרצה הידנית")[0]
+    runs.add_run(finished(12, clock.now + timedelta(minutes=20)))  # a run now that succeeded
+    bot.watch_collection()
+    assert len(alerts()) == 3  # cleared, nothing new
+
+
+def test_a_failed_run_now_alerts_only_when_the_pause_already_held() -> None:
+    """#541: a run now that is itself the third charged failure starts the pause: one alert."""
+    now = israel(18, 10, 10)
+    two = charged_failures(israel(18, 9, 30), count=2)
+    third = finished(9, israel(18, 10, 0), failed=True, charged=True).model_copy(
+        update={"trigger": "manual"}
+    )
+    assert keys(problems([third, *two], RHYTHM, ZONE, now, [], [])) == ["facebook_paused"]
+    held = charged_failures(israel(18, 9, 30))
+    retry = third.model_copy(update={"apify_run_id": None})
+    found = problems([retry, *held], RHYTHM, ZONE, now, [], [])
+    assert keys(found) == ["facebook_paused", "run_now_failed:r9"]

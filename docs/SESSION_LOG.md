@@ -8515,3 +8515,163 @@ Git: one commit, approved by Ron for this round only; no push.
 1. Replace `APIFY_TOKEN` on the server.
 2. Watch the first run after the fix, which is also the check of actor build 1.8.23.
 3. Push.
+
+## 2026-12-09 — Round 55: `options.maxItems` null after the actor's pricing change (#538); Facebook's pause (#539)
+
+No paid or external call (no Apify, no OpenAI, no documentation fetched), no store access, nothing on the server.
+Read-only git only.
+
+**The tree first.** The laptop's `main` was one commit behind GitHub's (`743d32c`, round 54, #537), with Ron's
+uncommitted `.gitignore` and `BACKLOG.md` edits. That commit's eight files (`ASSUMPTIONS`, `BASELINE`, `DECISIONS`,
+`PHASE_1`, `RESEARCH`, `SESSION_LOG`, `watermark/window.py`, `test_watermark_window.py`) were written into the working
+tree from `git show origin/main:…` (no git write), so this round sits on #537: the working tree is `origin/main` plus
+Ron's two edits plus this round. Before committing: `git stash`, `git pull`, `git stash pop` (the same lines on both
+sides merge cleanly), or commit and then pull.
+
+**What happened** (the review chat's diagnosis, recorded in `DECISIONS.md` above #538): on 2026-11-26 14:55 UTC the
+actor's primary event became a custom `result`; Apify returns `options.maxItems` null since; `fetch()` raised a
+`TypeError` after Apify had charged the run; no watermark moved and each run asked back to 2026-11-26. 72 runs,
+2026-11-26 15:00 to 2026-11-28 16:30 UTC, $16.70; the plan used up; the cycle resets 2026-12-24.
+
+**Recorded:** `DECISIONS.md` #538 (the derivation), #539 (the pause), #540 (the first run after the fix, left as is),
+the incident above them; amended-by notes on #71 (charge cap) and #454. `RESEARCH.md` §3 (the pricing record and the
+null `maxItems`). `ASSUMPTIONS.md` P17 (the new run object's shape ⚠️ ASSUMED: no fixture). `PHASE_5.md` point 10 and
+§5.5's scheduler and health rows. `BACKLOG.md`: rounds 54 and 55, item 19 (the deploy), the W3 row.
+
+**Built:**
+- `providers/thedoor.py`: `charge_cap_max_items(run)`: `options.maxItems` when it is a whole number; else floor of
+  `options.maxTotalChargeUsd` / the one `isPrimaryEvent` event's flat `eventPriceUsd`, in `Decimal`; else `None`.
+  `fetch()` keeps the rows ≥ `maxItems` guard with it; `None` logs a warning and skips the check; a derived value logs
+  an INFO line "options.maxItems is None; derived 333 from the charge cap".
+- `schedule.py`: `PAUSE_AFTER` (3), `facebook_pause(runs)` (the newest 3 finished Facebook runs all failed with an
+  `apify_run_id`: the newest of them, else `None`), `run_now_resumes(settings, pause)` (asked after its `finished_at`).
+- `state/runs.py`: `recent_runs(limit, *, source=None)`: with a source, `limit` counts that source's runs only.
+- `jobs/scheduler.py`: no scheduled Facebook run while paused (logged once per pause); a pending "run now" asked
+  before the pause's newest failure ended is not started (logged); one asked after it runs as before; "Facebook
+  resumed" logged when the rule stops holding; Yad2 and retention unchanged.
+- `telegram/health.py`, `watch.py`: the problem `facebook_paused` ("איסוף פייסבוק הושהה כדי למנוע חיובים … לחידוש:
+  "הרצה עכשיו" בעמוד התזמון.") in place of `failed_runs` when the 3 reached Apify; no `no_run` while paused; Facebook's
+  runs read on their own (`source="facebook"`), so Yad2's runs during a pause never push them out of the 50 read.
+- Tests: `test_thedoor_fetch.py` (stated, derived, decimal floor, seven underivable shapes, derived guard fails at the
+  cap and passes below it, not derivable passes with one warning, a synthetic run object for the Action),
+  `test_schedule.py` (the rule, its five non-pause cases, the run-now time), `test_gate_g.py` (the source read),
+  `test_scheduler.py` (pause after 3 charged failures; the server's history of 72 charged then 10 uncharged failures
+  runs its first slot; run now resumes and the slots follow; run now asked before the newest failure is not started; a
+  failed run now keeps the pause; Yad2 and retention go on while paused; the old "3 failed, goes on" test now with
+  uncharged failures), `test_watch.py` (the pause problem, no `no_run`, the Facebook-only read, one bot alert through
+  the slots, a failed run now and the success).
+
+**How the server's history is judged on the first slot after the deploy:** the newest Facebook records are the
+failures since 2026-11-28, each failing on its start with no `apify_run_id` (the brief's account; this round did not
+read the server's store). `facebook_pause` reads only the newest 3 finished: none reached Apify, so no pause; the
+72 charged failures behind them are never read for it. The slot runs, and fails on its start as now (free) until
+2026-12-24. The bot still stands on `failed_runs`; its restart re-sends that alert once (its sent keys are in memory).
+After the reset the first run succeeds with the derived 333 (#540).
+
+**Verified:** `uv run pytest`: **2,490 passed** (10 min 57 s; round 54: 2,459). `ruff check` and `ruff format` clean. No front-end change.
+
+**Decided by me:** reading the missing case as "any `maxItems` that is not a whole number"; `Decimal` from the
+numbers' text (0.45 / 0.0015 is 300, not 299); more than one primary event counts as not derivable; the INFO line when
+derived; the rule in `schedule.py` as one function for the scheduler and the bot; `PAUSE_AFTER` and health's
+`MAX_FAILED` one constant; "after the newest failure" as after its `finished_at`; the alert's Hebrew and its key
+`facebook_paused`, one key for the whole pause (a failed "run now" sends nothing new); `no_run` suppressed while paused;
+`recent_runs(source=…)` (a keyword on the existing method, filtered in Python, no SQL JSON) and Facebook's runs read
+through it by the scheduler and the bot; the scheduler's log lines; the backlog's round-54 line; the eight files of
+`743d32c` brought into the working tree by hand.
+
+**For Ron:**
+1. A "run now" that fails **before** reaching Apify (a 403, a bad token) ends the pause under #539's rule (it breaks the
+   streak of 3). If Apify is then reachable and the fault persists, up to 3 more charged runs happen before the pause
+   returns. Keep the rule, or pass over a *manual* run that failed before reaching Apify when the rule reads the newest
+   3 (the pause then holds until a run succeeds; still read from the records alone, no field; the server's history,
+   scheduled 403s, still does not pause).
+2. A failed "run now" during a pause sends no second alert (one key per pause). Alternative: key it by the newest
+   failure, so each failed resume says so.
+3. The schedule page does not show the pause; its "next run" still shows a time. A page change (the API's answer and
+   `Schedule.tsx`) was not in scope.
+4. A free read of one post-change run (`settle_costs --show HKCSDHlqgT9eqScK9`, on the server) would let the new run
+   object be saved as a fixture (`ASSUMPTIONS.md` P17).
+5. The deploy (BACKLOG item 19) before 2026-12-24.
+
+**Stale elsewhere, not edited:** `CLAUDE.md`'s "Now" paragraph (still 2026-10-25; Ron's file, outside git).
+`PHASE_6.md` §6.6 and its build list describe `failed_runs` without the pause (historical build notes, left).
+
+**Next:** Ron reviews and commits (after the pull above), deploys before 2026-12-24, and reads the first run's log.
+
+### Round 55, part 2 (2026-12-09): Ron's answers on the report (#541), P17b, the stale docs, the local files
+
+No paid call. Read-only git only. One incidental external request: `npm run build` printed npm's own update notice, so
+npm asked its registry for its latest version (no project data sent); later npm runs had the notifier turned off.
+
+**The tree.** Ron had run `git stash`, `git pull`, `git stash pop`; the pop **conflicted** in `ASSUMPTIONS.md`,
+`DECISIONS.md` and `SESSION_LOG.md` (part 1 said the same lines would merge cleanly: wrong, git conflicts when both
+sides add at the same place), so git kept `stash@{0}`. In each conflict the upstream side was empty or a prefix of the
+stashed side; the markers were resolved in the files to the stashed side, and the working tree was then checked equal
+to `stash@{0}`'s tree (`git diff stash@{0}`: no difference) before this part's edits. The three files are still marked
+unmerged (`UU`) in the index; marking them (`git add`) and `git stash drop` are Ron's.
+
+**Recorded:** `DECISIONS.md` #541 (amends #539: points 1–3), an amended-by note on #539. `ASSUMPTIONS.md` **P17b, ✅
+VERIFIED** (the review chat's read of runs `HKCSDHlqgT9eqScK9` and `8Nd34bIC1hoDSEoP4` from the Apify API), split from
+P17, whose own question (what a run does at the cap) is unchanged. `RESEARCH.md` §3 (the evidence). `PHASE_5.md` point 10
+and §5.5. `PHASE_6.md` §6.6 and its build list (the pause; Yad2 not paused). `CLAUDE.md`'s "Now" paragraph.
+`BACKLOG.md` round 55 and item 19.
+
+**Built (#541):**
+- `schedule.py`: `facebook_pause` passes over a *manual* run that failed before reaching Apify (it neither ends the pause
+  nor breaks the streak) and returns the newest finished Facebook run; a *scheduled* pre-Apify failure still breaks the
+  streak. `PAUSED_LINE`, Ron's sentence, one constant for the page and the alert.
+- `jobs/scheduler.py`: reads 50 of Facebook's runs for the pause (passed-over runs can stand in front of the streak);
+  a "run now" is started when asked after the newest finished Facebook run ended; log lines reworded.
+- `telegram/health.py`: `facebook_paused`'s text is `PAUSED_LINE` with the count and the last reason in brackets;
+  `run_now_failed:<run_id>` when the newest finished Facebook run is a failed manual one and the pause already held
+  before it: "ההרצה הידנית נכשלה: <reason>. <PAUSED_LINE>".
+- `web/admin.py`: the schedule's answer carries `facebook_paused` (the line, or `null`) and `next_run` `null` while
+  paused. `frontend/src/admin/types.ts`, `Schedule.tsx`: the line, bold, in place of "הריצה הבאה".
+- Tests: `test_schedule.py` (passed over, still a streak, ended by a success, a scheduled 403 still breaks it),
+  `test_scheduler.py` (a pre-Apify run now keeps the pause, the next run now succeeds and the slots follow; two log
+  strings), `test_watch.py` (one alert per failed run now, charged and not; none for a run now that is itself the third
+  failure; the success clears), `test_web_schedule.py` (the line while paused, kept after a pre-Apify run now, gone with
+  the next run back after a success).
+
+**Verified:** `uv run pytest`: **2,494 passed** (13 min 17 s; part 1: 2,490). `ruff check` and `ruff format` clean. `npm run build` (tsc and vite)
+passes; `npm test` 104 passed.
+
+**Decided by me:** #541 as one decision amending #539; the pause alert = Ron's sentence plus "(3 ריצות ברצף נכשלו אחרי
+שהגיעו ל-Apify. האחרונה: <reason>)", to keep #539's "naming the last failure_kind"; the failed run now's wording; no
+`run_now_failed` alert for a run now that is itself the third charged failure (the pause's alert covers it); the line
+bold, no new CSS; P17b as a row of its own; CLAUDE.md's paragraph drops #536's deploy state and the development-store
+sentence (both elsewhere: SESSION_LOG round 51, the Commands section).
+
+**For Ron:**
+1. Ron's sentence said 'הרץ עכשיו'; the page's button reads "הרצה עכשיו". **Resolved in part 3:** the sentence now says 'הרצה עכשיו'; the button is unchanged.
+2. `ASSUMPTIONS.md` P17's own question stays ❓ UNKNOWN (the run at 16:30 was aborted, but by which cap, the run's or
+   the plan's, is not recorded); the finding Ron marked VERIFIED is P17b.
+3. Before committing: `git add` the three `UU` files (resolved), then `git stash drop`.
+
+**Item 6, the local files outside rounds 54/55** (`git status --porcelain --untracked-files=all`: no untracked file;
+everything else on the machine that is not committed is ignored by `.gitignore`):
+
+| Path | What | Round | Public repo? |
+|---|---|---|---|
+| `.gitignore` (modified, staged) | 4 lines: a comment, `PRODUCT.md`, `DESIGN.md`, `.impeccable/` | 52 | Safe to commit. **No malformed line**: every line is a valid pattern; part 1's `fatal: ambiguous argument 'origin\main;.gitignore'` was my shell's path conversion of a `git show` argument, not the file. Index LF, working copy CRLF (`core.autocrlf true`): normal |
+| `docs/BACKLOG.md` (modified) | Rounds 52–53's two lines and item 17's new text (Ron's, uncommitted since 2026-10-26), with rounds 54–55's | 52–53 | Safe: paths under `data/mock/`, font and direction names; "Ron" as in every doc (BACKLOG 16) |
+| `PRODUCT.md` (ignored) | Impeccable's product brief, written from the docs | 52 | Keep ignored (Ron's choice in round 52): names Ron 3 times; nothing secret |
+| `.impeccable/` (ignored, 8 files) | Impeccable's config, the critique, its question seeds, a surface contract, a hook cache | 52 | Keep ignored: `hook.cache.json` holds the Windows user path (`C:\Users\<user>\…`); its own `questions/.gitignore` says "never committed" |
+| `DESIGN.md` | Listed in `.gitignore`, not present | 52 | Nothing to do |
+| `data/` (ignored) | The stores, `data/raw/` fixtures, `data/mock/design_a…e/` demos with real posts' photos and text, screenshots | all | Never: real people's posts and phone numbers |
+| `scratch/` (ignored since Phase 1) | 32 old spike and patch scripts and `known_places.json` (plus `__pycache__`) | 1–37 | Never: 3 files hold phone-like numbers, 7 name Ron or the Windows user; no token found |
+| `CLAUDE.md`, `.claude/` (ignored) | Project instructions, skills | all | Kept out on purpose (#185) |
+| `.env` (ignored) | Keys | — | Never |
+| `.venv/`, caches, `frontend/dist/`, `frontend/node_modules/`, `__pycache__/` (ignored) | Build and tool output | — | Never; nothing to decide |
+
+Nothing deleted. Nothing to add to `.gitignore`.
+
+**Next:** Ron marks the three files resolved, drops the stash, commits and pushes; deploys before 2026-12-24.
+
+### Round 55, part 3 (2026-12-09): the pause line names the button as it reads
+
+Ron chose to match the button: `PAUSED_LINE` is now "איסוף הפוסטים מפייסבוק מושהה. לחץ 'הרצה עכשיו' כדי להחזיר את
+תזמון הריצות." The button is unchanged. Updated with it: `DECISIONS.md` #541, `PHASE_5.md` point 10, the page test, and
+part 2's point 1 above (marked resolved). No paid or external call; read-only git.
+
+**Verified:** `uv run pytest`: **2,494 passed** (13 min 11 s).

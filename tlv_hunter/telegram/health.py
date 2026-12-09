@@ -11,6 +11,11 @@ group is *suspect* from half its threshold (the digest names it) and *silent* at
 **Problems (point 10 A)**, each with a key: one alert per episode, again only when it clears and
 comes back (the bot keeps the keys).
 - `failed_runs`: the newest `MAX_FAILED` finished runs all failed;
+- `facebook_paused` in its place when each of them reached Apify (#539, `schedule.facebook_pause`):
+  the scheduler starts no scheduled Facebook run until a "run now" succeeds (#541). One alert for
+  the pause, in Ron's words (`PAUSED_LINE`): its key stays while it holds; no `no_run` while it
+  holds; and `run_now_failed:<run_id>`, one alert per "run now" that failed while the pause
+  already held (#541), with its reason;
 - `no_run`: no run started for two intervals of active time (the scheduler dead or stuck), or
   `stuck:<run_id>`: a record `running` for longer than `STUCK_AFTER`;
 - `pending`: a canonical post pending classification for more than `PENDING_AFTER`;
@@ -31,11 +36,11 @@ from zoneinfo import ZoneInfo
 
 from tlv_hunter.contracts.group_watermark import GroupWatermark
 from tlv_hunter.contracts.run_record import RunRecord
-from tlv_hunter.schedule import Rhythm, active_time
+from tlv_hunter.schedule import PAUSE_AFTER, PAUSED_LINE, Rhythm, active_time, facebook_pause
 
 MIN_SILENT_RUNS = 48  # about a day of active hours at 30 minutes
 SILENCE_FACTOR = 1.5
-MAX_FAILED = 3
+MAX_FAILED = PAUSE_AFTER
 STUCK_AFTER = timedelta(minutes=90)  # a run's deadline (5 min) and its photos (30 min), and more
 PENDING_AFTER = timedelta(hours=2)
 LONGEST_GAPS = 5  # the longest raw gaps measured in active time
@@ -107,14 +112,38 @@ def problems(
     pending_since: Iterable[datetime],
     groups: Sequence[GroupSilence],
     yad2: Rhythm | None = None,
+    facebook_runs: Sequence[RunRecord] | None = None,
 ) -> list[Problem]:
     """`runs` newest first, both sources. `yad2` is Yad2's rhythm, `None` while Yad2 is off.
-    What stands now, each with its episode's key."""
+    `facebook_runs`, Facebook's newest runs read on their own (so Yad2's runs during a pause do not
+    push them out of `runs`); `None`: Facebook's among `runs`. What stands now, each with its
+    episode's key."""
     found: list[Problem] = []
-    facebook = [run for run in runs if run.source == "facebook"]
+    facebook = (
+        list(facebook_runs)
+        if facebook_runs is not None
+        else [run for run in runs if run.source == "facebook"]
+    )
     finished = [run for run in facebook if run.status != "running"]
     newest = finished[:MAX_FAILED]
-    if len(newest) == MAX_FAILED and all(run.status == "failed" for run in newest):
+    pause = facebook_pause(facebook)
+    if pause is not None:
+        found.append(
+            Problem(
+                "facebook_paused",
+                f"{PAUSED_LINE} ({MAX_FAILED} ריצות ברצף נכשלו אחרי שהגיעו ל-Apify. "
+                f"האחרונה: {pause.failure_kind or ''})",
+            )
+        )
+        # The newest finished run, a "run now" that failed while the pause already held.
+        if pause.trigger == "manual" and facebook_pause(finished[1:]) is not None:
+            found.append(
+                Problem(
+                    f"run_now_failed:{pause.run_id}",
+                    f"ההרצה הידנית נכשלה: {pause.failure_kind or ''}. {PAUSED_LINE}",
+                )
+            )
+    elif len(newest) == MAX_FAILED and all(run.status == "failed" for run in newest):
         found.append(
             Problem(
                 "failed_runs",
@@ -134,7 +163,7 @@ def problems(
                 minutes = int((now - last.started_at).total_seconds() // 60)
                 found.append(Problem(f"stuck:{last.run_id}", f"ריצת איסוף רצה כבר {minutes} דקות."))
         else:
-            if facebook and _overdue(facebook[0], rhythm, zone, now):
+            if pause is None and facebook and _overdue(facebook[0], rhythm, zone, now):
                 found.append(
                     Problem("no_run", "לא התחילה ריצת איסוף כבר שני מרווחים: המתזמן לא רץ?")
                 )

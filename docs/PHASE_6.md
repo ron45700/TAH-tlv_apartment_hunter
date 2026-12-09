@@ -315,6 +315,11 @@ A run is **blocked** when either holds (spike 1 §8, spike 2 §S2.5):
 token, and the existing failure alert tells the admin once per problem (`telegram/health.py`), as a failed Facebook run
 does. Headless is never used (it is blocked, spike 1's run 4).
 
+*From `DECISIONS.md` #539 and #541 (round 55, 2026-12-09):* Facebook's scheduled runs pause after 3 failed runs in a row
+that reached Apify, until a "run now" succeeds; the alert is then `facebook_paused` (and `run_now_failed:<run_id>` per
+failed "run now") in place of `failed_runs`. **Yad2 is not paused**: its runs, its `yad2_failed` and `yad2_no_run` are
+unchanged, and a Yad2 run never counts toward Facebook's pause.
+
 ## 6.7 The scheduler, the run record and the digest (#502 point 19) — Gate G approved, in `SCHEMA.md`
 
 - **Rhythm** (#490): lower than Facebook's, daytime only; the numbers proposed in §6.8. One run at a time across both
@@ -532,6 +537,9 @@ accepted (#516); C6 `"form"` (#517). Also #518 (nothing for the model: `no_text`
   Facebook's; a change of Yad2's settings logged.
 - `telegram/health.py`, `watch.py`: `failed_runs` and `no_run` on Facebook's runs; `yad2_failed` (the newest Yad2
   run failed) and `yad2_no_run` (Yad2's own rhythm, while it is on); no "no run" while any run is in progress (#530).
+  *Round 55 (#539, #541):* `facebook_paused` in place of `failed_runs` while Facebook is paused, with no `no_run`, and
+  `run_now_failed:<run_id>` per failed "run now"; Facebook's runs read on their own (`recent_runs(source=…)`), so Yad2's
+  runs never push them out. The scheduler skips Facebook's scheduled runs while paused; Yad2's go on.
 - `web/admin.py` and the schedule page: Yad2's switch and three fields (off by default, 60 / 06:00 / 23:00 offered),
   its next run, each run's source; the save takes the three, or three nulls.
 - `Dockerfile.browser` (#531) on Playwright's image pinned by digest, the `browser` dependency group

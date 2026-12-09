@@ -762,6 +762,8 @@ with the reason given here, and he approved it.
   `max_total_charge_usd` (0.50). `fetch()` raises when the rows returned are at or above the run's
   `options.maxItems`.
   *Why:* a normal run costs at most $0.275; the cap stops a runaway run.
+  *Amended by #538 (2026-12-09): a missing or null `options.maxItems` is derived from the cap and the primary event's
+  price; when it cannot be, the check is skipped with a warning and the run does not fail.*
 - **C.** Config key `include_top_comment`, typed `Literal[False]`, always sent. The same pattern as
   `fetch_all_comments`.
 - **D. A row that fails to map is skipped, not fatal.** Logged at error level with its `post_id`
@@ -3996,7 +3998,8 @@ Not `measure_day.sh`. A `scheduler` service in the stack: the same image, `pytho
 `RUN_INTERVAL_MINUTES` (default 30), no run starting in `QUIET_FROM`–`QUIET_UNTIL` Israel time (default 00:00–07:00,
 #442); all three from the stack's `.env`, read at start (a change is a restart of the service). It logs as the jobs do,
 to stdout (`docker logs`) and to `appdata/measure/`. A stop lets the running command finish. 3 failed collections in a
-row: it logs it and waits for the next interval (no silent exit). **The rule for Ron: stop the scheduler before any
+row: it logs it and waits for the next interval (no silent exit). *Amended by #539 (2026-12-09): 3 in a row that
+each reached Apify pause Facebook's scheduled runs until the admin's "run now".* **The rule for Ron: stop the scheduler before any
 manual job command.** A simple bridge to Phase 5's scheduler: the admin-set interval, "run now" and retention stay
 Phase 5's. `measure_day.sh` stays for one-off measured days. *Ron's decision.*
 
@@ -4671,6 +4674,65 @@ or version change). `ASSUMPTIONS.md` O15 stays UNKNOWN: these log lines are how 
   groups are logged.
 
 *Approved by Ron, 2026-11-17.*
+
+## Collection: the actor's pricing record, `maxItems` null, and the pause (2026-12-09, round 55)
+
+**What happened** (diagnosed by the review chat from the Apify account and this repo). On 2026-11-26 at 14:55 UTC the
+thedoor actor changed its pricing record: the primary event `apify-default-dataset-item` was replaced by a custom
+`result`, at the same price ($0.0015 a row; the start $0.005). From then on Apify returns `options.maxItems` null on
+our runs (333, floor(0.50 / 0.0015), before: Apify runs `8Nd34bIC1hoDSEoP4` at 14:30 UTC and `HKCSDHlqgT9eqScK9` at
+15:00 UTC). `ThedoorProvider.fetch` compared `len(items) >= run["options"]["maxItems"]`: a `TypeError` on `None`. The
+Apify run had SUCCEEDED and was paid; our run failed, the watermark did not move (invariant 2), and every later run asked
+again from 2026-11-26 about 14:25 UTC (`postsNewerThan` up to 2976 minutes, 225 rows, $0.34 a run). 72 runs from
+2026-11-26 15:00 to 2026-11-28 16:30 UTC cost $16.70 (normal: about $1.5) and used up the $19 plan; the run at 16:30 was
+ABORTED by the cap, and Facebook collection has failed on its start since (no Apify run). The cycle resets on
+2026-12-24. The failure alert (3 failed runs) did reach Ron on Telegram; it alerted but did not stop the spending.
+
+### 538 — A missing `options.maxItems` is derived from the cap and the primary event's price; never fails a charged run
+**Amends #71's charge cap.** When the run object's `options.maxItems` is missing or null (any value that is not a
+whole number), it is derived as Apify derived it: floor of `options.maxTotalChargeUsd` / the `eventPriceUsd` of the
+one event marked `isPrimaryEvent: true` in the run's `pricingInfo.pricingPerEvent.actorChargeEvents`, and the guard
+"rows ≥ `maxItems` → `ProviderRunError`" applies with it. When it cannot be derived (no primary event, more than one, a
+price that is not flat, no cap), the run does **not** fail: a warning is logged and only this check is skipped (groups ×
+`max_posts` = 300 already stays under the cap, #78 W3). **A missing optional field of the run object never fails a run
+Apify already charged.** `providers/thedoor.py` (`charge_cap_max_items`). *Approved by Ron, 2026-12-09 (option א).*
+
+### 539 — Facebook's scheduled runs pause after 3 failed runs in a row that reached Apify
+When the newest 3 finished Facebook runs all failed **and** each reached Apify (its `RunRecord` has an
+`apify_run_id`, so it was charged), the scheduler starts no scheduled Facebook run, and the bot sends the admin **one**
+alert: collection is paused to prevent charges, with the last `failure_kind`. It resumes when the admin presses the
+existing "הרצה עכשיו" on the schedule page, asked after the newest of those failures ended: that run happens, and the
+slots go on if it succeeds. Yad2 is not paused. A failure that never reached Apify (no `apify_run_id`: an HTTP error on
+the start, as the 403s after the plan's cap) breaks the streak, so the server's history at the deploy does not pause
+it by itself. **No field or schema change** (Gate G, `RunRecord`): the pause is read from the run records and
+`run_now_requested_at` alone (`schedule.facebook_pause`), the same rule in the scheduler and the bot. **Amends #454**
+(3 failed collections: logged, the next run goes on) **and `PHASE_5.md` point 10** (the failure alert: the pause's
+alert takes the place of "3 failed runs", and no "no run" alert while paused). *Approved by Ron, 2026-12-09 (option א).*
+*Amended by #541 (2026-12-09): the pause holds until a Facebook run succeeds; a "run now" that fails before reaching
+Apify neither ends it nor breaks the streak; one alert per failed "run now"; the page's line.*
+
+### 540 — The first run after the fix asks back to 2026-11-26; no manual window change
+Left as is: the first successful run after #538 asks from the last success before 2026-11-26 15:00 UTC, at most 50
+posts a group (`max_posts`, #78 W3), about $0.46 once, under the derived `maxItems` 333. The cut-off groups are logged
+(#78 W3); no cap after a pause (#473), and a post published more than 24 hours before the alert pass never alerts
+(#473). No watermark is edited by hand. *Approved by Ron, 2026-12-09 (option א).*
+
+### 541 — The pause holds until a Facebook run succeeds; one alert per failed "run now"; the page says it is paused
+**Amends #539**, on round 55's report (its points 1–3).
+- **A "run now" that fails before reaching Apify** (no `apify_run_id`) does not end the pause and does not break the
+  streak: while paused, the pause holds until a Facebook run **succeeds**. The rule passes over a *manual* run that
+  failed before reaching Apify; a *scheduled* one still breaks the streak, so the server's history (scheduled starts
+  refused by the plan's cap) still pauses nothing. Still no new field.
+- **A failed "run now" during a pause:** one Telegram alert per failed manual attempt, naming its `failure_kind`
+  (charged or not). Scheduled slots stay silent while paused, as built. A "run now" that is itself the third charged
+  failure starts the pause and sends the pause's one alert only.
+- **The schedule page**, while paused, shows one line in place of the next run's time, in Ron's words, which are also
+  the `facebook_paused` alert's text: **"איסוף הפוסטים מפייסבוק מושהה. לחץ 'הרצה עכשיו' כדי להחזיר את תזמון
+  הריצות."** The schedule resumes only if that manual run succeeds; if it fails, the line stays and the alert above
+  is sent.
+
+`schedule.py` (`facebook_pause`, `PAUSED_LINE`), `telegram/health.py` (`run_now_failed:<run_id>`), `web/admin.py` and
+`Schedule.tsx` (`facebook_paused`), `jobs/scheduler.py`. *Approved by Ron, 2026-12-09.*
 
 ---
 

@@ -39,3 +39,7 @@ Thumbs.db
 #Skills for Claude
 .claude/
 CLAUDE.md
+# Impeccable's local working files (the design round, round 52), kept out of git like CLAUDE.md
+PRODUCT.md
+DESIGN.md
+.impeccable/

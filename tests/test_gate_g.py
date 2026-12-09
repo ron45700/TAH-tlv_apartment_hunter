@@ -295,3 +295,19 @@ def test_a_lock_never_obtained_is_logged_and_raised(
         holder.execute("ROLLBACK")
         holder.close()
     assert any("database is locked" in r.message for r in caplog.records)
+
+
+def test_runs_of_one_source_are_counted_among_themselves(tmp_path: Path) -> None:
+    """The pause (#539) reads Facebook's newest runs however many Yad2 runs came after them."""
+    store = SqliteRunStore(tmp_path / SQLITE_FILENAME)
+    yad2 = {"source": "yad2", "apify_run_id": None, "charged_events": None, "window_since": None}
+    store.add_run(run_record(run_id="fb1"))
+    store.add_run(run_record(run_id="fb2"))
+    for n in range(5):
+        store.add_run(run_record(**yad2, run_id=f"y{n}"))
+    assert [r.run_id for r in store.recent_runs(2, source="facebook")] == ["fb2", "fb1"]
+    assert [r.run_id for r in store.recent_runs(1, source="facebook")] == ["fb2"]
+    assert [r.run_id for r in store.recent_runs(source="yad2")] == [
+        f"y{n}" for n in range(4, -1, -1)
+    ]
+    assert [r.run_id for r in store.recent_runs(2)] == ["y4", "y3"]

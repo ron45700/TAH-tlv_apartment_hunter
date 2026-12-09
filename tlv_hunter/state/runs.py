@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from tlv_hunter.contracts.run_record import RunRecord
+from tlv_hunter.contracts.run_record import RunRecord, RunSource
 from tlv_hunter.contracts.schedule_settings import ScheduleSettings
 from tlv_hunter.sqlite_busy import BUSY_TIMEOUT_SECONDS, begin_immediate
 from tlv_hunter.store.base import StaleRecordError
@@ -96,9 +96,23 @@ class SqliteRunStore:
             row = conn.execute("SELECT doc FROM run_records WHERE run_id = ?", (run_id,)).fetchone()
         return None if row is None else RunRecord.from_stored_json(row[0])
 
-    def recent_runs(self, limit: int | None = None) -> list[RunRecord]:
-        """The newest first; all of them when `limit` is `None`."""
+    def recent_runs(
+        self, limit: int | None = None, *, source: RunSource | None = None
+    ) -> list[RunRecord]:
+        """The newest first; all of them when `limit` is `None`. With `source`, that source's
+        only, `limit` counted among them (the pause, #539: Facebook's newest runs however many
+        Yad2 runs came after them)."""
         sql = "SELECT doc FROM run_records ORDER BY rowid DESC"
+        if source is not None:
+            found: list[RunRecord] = []
+            with self._connect() as conn:
+                for (doc,) in conn.execute(sql):
+                    if limit is not None and len(found) >= limit:
+                        break
+                    record = RunRecord.from_stored_json(doc)
+                    if record.source == source:
+                        found.append(record)
+            return found
         params: tuple[int, ...] = ()
         if limit is not None:
             sql += " LIMIT ?"

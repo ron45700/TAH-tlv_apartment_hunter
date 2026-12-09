@@ -18,7 +18,7 @@ import pytest
 
 from tests.conftest import CONFIG_ROOT, SQLITE_FILENAME
 from tests.test_gate_g import run_record, settings
-from tlv_hunter.contracts.run_record import RunRecord
+from tlv_hunter.contracts.run_record import RunRecord, RunSource
 from tlv_hunter.contracts.schedule_settings import ScheduleSettings
 from tlv_hunter.jobs import scheduler
 from tlv_hunter.jobs.scheduler import (
@@ -45,8 +45,11 @@ class FakeRuns:
         self.runs: list[RunRecord] = []
         self.stored = stored
 
-    def recent_runs(self, limit: int | None = None) -> list[RunRecord]:
-        return self.runs[:limit] if limit is not None else list(self.runs)
+    def recent_runs(
+        self, limit: int | None = None, *, source: RunSource | None = None
+    ) -> list[RunRecord]:
+        runs = [run for run in self.runs if source is None or run.source == source]
+        return runs[:limit] if limit is not None else runs
 
     def get_settings(self) -> ScheduleSettings | None:
         return self.stored
@@ -74,6 +77,9 @@ class World:
         self.on_run: Callable[[int], None] | None = None
         self.minutes = command_minutes
         self.stopped = False
+        self.until: datetime | None = None  # a wait reaching it stops the world
+        self.reached_apify = True  # a failed fake run_once has an Apify run id (#539)
+        self.on_wait: Callable[[datetime], None] | None = None  # e.g. the admin presses run now
 
     def clock(self) -> datetime:
         return self.now
@@ -85,6 +91,10 @@ class World:
         if self.stopped:
             return True
         self.now += timedelta(seconds=timeout or 0)
+        if self.on_wait is not None:
+            self.on_wait(self.now)
+        if self.until is not None and self.now >= self.until:
+            self.stopped = True
         return False
 
     def runner(self, name: str, args: Sequence[str], write: Callable[[str], None]) -> int:
@@ -106,6 +116,7 @@ class World:
                     finished_at=self.now,
                     status="succeeded" if code == 0 else "failed",
                     failure_kind=None if code == 0 else "boom",
+                    apify_run_id="AbCdEf" if code == 0 or self.reached_apify else None,
                 ),
             )
             if self.on_run is not None:
@@ -371,7 +382,9 @@ def test_a_manual_run_that_fails_does_not_reset_the_timer(tmp_path: Path) -> Non
 
 
 def test_three_failed_collections_are_logged_and_it_goes_on(tmp_path: Path) -> None:
+    """Failures that never reached Apify (an HTTP error on the start, #539) do not pause."""
     world = World(israel(18, 10, 7), FakeRuns(settings()))
+    world.reached_apify = False
     world.codes = {"run_once": [1, 1, 1, 0]}
     world.stop_after = 12
     out = run(world, tmp_path)
@@ -563,3 +576,137 @@ def test_the_yad2_run_starts_under_a_virtual_display(monkeypatch: pytest.MonkeyP
     assert yad2[:4] == ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24"]
     assert yad2[5:] == ["-m", "tlv_hunter.jobs.run_yad2", "--trigger", "scheduled"]
     assert facebook[1:3] == ["-m", "tlv_hunter.jobs.run_once"]
+
+
+# --- the pause (DECISIONS.md #539) ---
+
+
+def charged_failure(n: int, at: datetime, *, reached_apify: bool = True) -> RunRecord:
+    return run_record(
+        run_id=f"failed{n}",
+        started_at=at,
+        finished_at=at + timedelta(minutes=2),
+        status="failed",
+        failure_kind="TypeError: '>=' not supported between instances of 'int' and 'NoneType'",
+        apify_run_id=f"apify{n}" if reached_apify else None,
+    )
+
+
+def paused_runs(newest_at: datetime, **changes) -> FakeRuns:
+    """Three failed runs that reached Apify, 30 minutes apart, the newest started at `newest_at`."""
+    runs = FakeRuns(settings(**changes))
+    runs.runs = [charged_failure(n, newest_at - timedelta(minutes=30 * n)) for n in range(3)]
+    return runs
+
+
+def test_three_failures_that_reached_apify_pause_facebooks_scheduled_runs(tmp_path: Path) -> None:
+    world = World(israel(18, 10, 7), FakeRuns(settings()))
+    world.codes = {"run_once": [1, 1, 1]}
+    world.until = israel(18, 16, 0)
+    out = run(world, tmp_path)
+    assert world.started("run_once") == [israel(18, 10, 7), israel(18, 10, 37), israel(18, 11, 7)]
+    assert commands(world).count("classify_pending") == 3  # each run's pass still went on
+    assert out.count("===== Facebook paused: 3 runs in a row failed after reaching Apify") == 1
+    assert "(the last run: boom)" in out
+
+
+def test_failures_that_never_reached_apify_do_not_pause_the_servers_history(
+    tmp_path: Path,
+) -> None:
+    """The server's history at the deploy: 72 charged failures (2026-11-26 to 28), then the plan's
+    cap: every run failed on its start (HTTP 403, no Apify run id). The first slot runs."""
+    start = israel(18, 10, 0)
+    runs = FakeRuns(settings())
+    newer = [charged_failure(100 + n, start - timedelta(minutes=30 * (n + 1)), reached_apify=False)
+             for n in range(10)]  # fmt: skip
+    older = [charged_failure(n, start - timedelta(days=1, minutes=30 * n)) for n in range(72)]
+    runs.runs = newer + older
+    world = World(start, runs)
+    world.stop_after = 1
+    out = run(world, tmp_path)
+    assert world.ran[0][:2] == ("run_once", ("--trigger", "scheduled"))
+    assert world.ran[0][2] == start
+    assert "Facebook paused" not in out
+
+
+def press_run_now(runs: FakeRuns, asked: datetime) -> Callable[[datetime], None]:
+    def press(now: datetime) -> None:
+        if now >= asked and runs.stored is not None and runs.stored.run_now_requested_at is None:
+            runs.stored = settings(run_now_requested_at=asked)
+
+    return press
+
+
+def test_run_now_after_the_newest_failure_resumes_and_the_slots_follow(tmp_path: Path) -> None:
+    runs = paused_runs(israel(18, 9, 0))  # the newest failure ended at 09:02
+    world = World(israel(18, 9, 30), runs)
+    asked = israel(18, 10, 0)
+    world.on_wait = press_run_now(runs, asked)
+    world.until = israel(18, 10, 50)
+    out = run(world, tmp_path)
+    collections = [args for name, args, _ in world.ran if name == "run_once"]
+    assert collections == [("--trigger", "manual"), ("--trigger", "scheduled")]
+    assert world.started("run_once") == [asked, israel(18, 10, 30)]
+    assert out.count("===== Facebook paused") == 1
+    assert "===== Facebook resumed" in out
+
+
+def test_run_now_asked_before_the_newest_failure_ended_is_not_started(tmp_path: Path) -> None:
+    newest = israel(18, 10, 0)  # ended at 10:02
+    runs = paused_runs(newest, run_now_requested_at=israel(18, 10, 1))
+    world = World(israel(18, 10, 3), runs)
+    world.until = israel(18, 12, 0)
+    out = run(world, tmp_path)
+    assert "run_once" not in commands(world)
+    assert "before the pause's last run ended: not started; Facebook stays paused" in out
+
+
+def test_a_run_now_that_fails_after_reaching_apify_keeps_the_pause(tmp_path: Path) -> None:
+    asked = israel(18, 10, 0)
+    runs = paused_runs(israel(18, 9, 0), run_now_requested_at=asked)
+    world = World(asked, runs)
+    world.codes = {"run_once": [1]}
+    world.until = israel(18, 14, 0)
+    out = run(world, tmp_path)
+    assert world.started("run_once") == [asked]
+    assert out.count("===== Facebook paused") == 1  # logged after the failed run now
+    assert "Facebook resumed" not in out
+
+
+def test_the_pause_holds_facebook_only_yad2_and_retention_go_on(tmp_path: Path) -> None:
+    runs = paused_runs(israel(18, 9, 0), **YAD2_ON)
+    world = World(israel(18, 9, 30), runs)
+    world.until = israel(19, 9, 0)
+    run(world, tmp_path)
+    assert "run_once" not in commands(world)
+    assert len(world.started("run_yad2")) >= 15
+    assert commands(world).count("retention") == 1
+
+
+def press_run_now_at(runs: FakeRuns, *moments: datetime) -> Callable[[datetime], None]:
+    """The admin presses "run now" at each moment, once."""
+    left = list(moments)
+
+    def press(now: datetime) -> None:
+        if left and now >= left[0]:
+            runs.stored = settings(run_now_requested_at=left.pop(0))
+
+    return press
+
+
+def test_a_run_now_that_fails_before_reaching_apify_keeps_the_pause_until_one_succeeds(
+    tmp_path: Path,
+) -> None:
+    """#541: the 403 run now changes nothing; the next run now succeeds and the slots follow."""
+    runs = paused_runs(israel(18, 9, 0))
+    world = World(israel(18, 9, 30), runs)
+    world.reached_apify = False
+    world.codes = {"run_once": [1, 0]}
+    first, second = israel(18, 10, 0), israel(18, 11, 0)
+    world.on_wait = press_run_now_at(runs, first, second)
+    world.until = israel(18, 11, 50)
+    out = run(world, tmp_path)
+    triggers = [args[1] for name, args, _ in world.ran if name == "run_once"]
+    assert triggers == ["manual", "manual", "scheduled"]
+    assert world.started("run_once") == [first, second, israel(18, 11, 30)]
+    assert out.count("===== Facebook resumed") == 1

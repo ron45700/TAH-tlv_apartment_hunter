@@ -2,6 +2,7 @@
 // quiet hours, "run now", what runs and what ran. The site has no Apify key: it only writes the
 // settings and the request; the scheduler reads them every few seconds and starts the runs.
 // Yad2 (PHASE_6.md §6.7; #515, #527-#529): its own interval and daytime hours, off until saved on.
+// The pause (#539, #541): while Facebook is paused, the API's line takes the next run's place.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api'
 import { adminApi } from '../../admin/api'
@@ -130,6 +131,10 @@ function Desk({ answer, now, reload }: { answer: ScheduleAnswer; now: Date; relo
           <p>
             ריצה {TRIGGER[answer.running.trigger]} רצה עכשיו, התחילה {relativeTime(answer.running.started_at, now)} (
             {israelTime(answer.running.started_at)}).
+          </p>
+        ) : answer.facebook_paused ? (
+          <p>
+            <strong>{answer.facebook_paused}</strong>
           </p>
         ) : answer.next_run ? (
           <p>
