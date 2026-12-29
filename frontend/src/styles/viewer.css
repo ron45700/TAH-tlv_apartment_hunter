@@ -181,3 +181,20 @@
     scroll-behavior: auto;
   }
 }
+
+/* zoom on a touch screen (#546): the photo scales about its own centre; while enlarged the track
+   no longer turns the photo and the finger only moves it */
+.pv-slide img {
+  transform-origin: center;
+  touch-action: pan-x;
+}
+
+.pv-track.is-zoomed {
+  overflow-x: hidden;
+  touch-action: none;
+  scroll-snap-type: none;
+}
+
+.pv-track.is-zoomed .pv-slide img {
+  touch-action: none;
+}

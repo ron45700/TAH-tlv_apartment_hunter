@@ -346,7 +346,7 @@ location line. The opened post shows every chip in its colour (green, orange, gr
 
 **The photo viewer** (#542, 2026-12-29): pressing the photo on a closed card opens a full-screen viewer with the post's
 photos only, whole and uncropped; it works for guests and on a phone, and it does not mark the card as viewed. Pressing
-anywhere else on the card opens the post.
+anywhere else on the card opens the post. On a touch screen a pinch or a double tap enlarges the photo (#546).
 
 **A viewed card** (#467, 2026-10-18) looks faded and stays clickable: the photo faded most, the plain text in a muted ink
 that keeps its contrast, a red or green value in its colour, the glow's ring without its halo, and the word "נצפה". A
@@ -445,6 +445,8 @@ the first group when its areas are two or more and not all chosen, or when it ha
 name and no areas are chosen; with areas chosen such a post is already at the bottom. A post that gives no location at
 all is not covered. Posts that are known to fail a critical condition are not shown.
 
+**Inside a tier** the user may choose the order of the cards ("סדר לפי", #543); a tier, a glow and what is shown never change.
+
 **The glow** (#308, #322): green for the first group, orange for the middle, red for the bottom; **no green glow while
 the option that admits the post holds no preference at all** (the card then has no glow). The glow does not change the
 order.
@@ -452,7 +454,7 @@ order.
 **The saved preferences and the home page's filter are two things** (#314, #315). The profile above is what is saved on
 the account and, from Phase 4, what drives the alerts. The filter bar on the home page is what the user is looking at
 now: for a signed-in user it starts from the saved profile and a change there is for this visit only; when the bar
-differs from the saved profile, a "ההעדפות שלי" button resets it to them. **The bar never saves: the preferences are
+differs from the saved profile, a "ההעדפות שלי" button resets it to them. (The sort and "רק נצפו", #543–#545, are not part of the bar.) **The bar never saves: the preferences are
 changed only on the preferences page** (#335, 2026-10-12, amending #315, which had a "save as my preferences" in the bar;
 Ron: "so that, at least for now, the two states are clear"). The order and the card's colours follow what the bar holds
 at that moment. A guest's bar starts empty and is never saved (§10).
@@ -460,10 +462,17 @@ at that moment. A guest's bar starts empty and is never saved (§10).
 **Viewed posts** (`DECISIONS.md` #62): each user sees which posts they have already viewed. All
 unviewed posts come first, then the viewed ones; within each of the two, the order above. "Viewed"
 belongs to the user and is never written on the post. It survives a repost, since a repost updates
-the existing card, and goes when the post is deleted. Opening the card marks it viewed; scrolling past does not, and neither does the photo viewer (#542). An
+the existing card, and goes when the post is deleted. Opening the card marks it viewed; scrolling past does not, and neither does the photo viewer (#542). "רק נצפו" (#544) lists the viewed cards. An
 open card has "mark as not viewed". A card stays viewed when a further publication is grouped into it by the Gate D
 key (#253). **A viewed card moves below the unviewed ones when its post is closed** (#467, 2026-10-18; until then only at
 the next load of the list).
+
+**The list's two tab-only choices** (#543–#545, 2026-12-29): beside "הצגת מוסתרים" the bar has "סדר לפי" (for everyone)
+and, for a signed-in user, "רק נצפו". The sort works only inside a tier, after the unviewed-before-viewed split: the lowest
+price or the apartment's size, in either direction, a post with no value at the end of its tier; ties by the newest. "רק
+נצפו" lists only the user's viewed cards that pass the filter, the latest viewed first (each card's earliest mark), with no
+tiers and no hidden cards, in their normal colours; the sort and "הצגת מוסתרים" are not offered while it is on. Both are
+the tab's, never saved, and cleared by signing in or out.
 
 **Hidden posts** (#464–#466, 2026-10-18; the record `HiddenPost` approved 2026-10-19, #468): a signed-in user can
 hide a post. It is a per-user record like the viewed one, never written on the post (invariant 12), not available to a

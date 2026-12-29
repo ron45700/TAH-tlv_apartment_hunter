@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { clampIndex, indexFromScroll, keyStep, scrollOffset, scrollsPage, shouldLoad, tabTarget } from './viewer'
+import {
+  MAX_ZOOM,
+  TAP_ZOOM,
+  clampIndex,
+  clampPan,
+  clampZoom,
+  distance,
+  doubleTapScale,
+  isDoubleTap,
+  midpoint,
+  panRange,
+  zoomAbout,
+  indexFromScroll,
+  keyStep,
+  scrollOffset,
+  scrollsPage,
+  shouldLoad,
+  tabTarget,
+} from './viewer'
 
 describe('the photo viewer', () => {
   it('reads the photo from a scroll offset, right to left too', () => {
@@ -49,5 +67,59 @@ describe('the photo viewer', () => {
     expect(tabTarget(-1, 3, false)).toBe(0)
     expect(tabTarget(-1, 3, true)).toBe(2)
     expect(tabTarget(0, 0, false)).toBe(-1)
+  })
+})
+
+describe('zoom on a touch screen (#546)', () => {
+  it('keeps a pinch between 1x and 4x', () => {
+    expect(clampZoom(0.4)).toBe(1)
+    expect(clampZoom(2.2)).toBe(2.2)
+    expect(clampZoom(9)).toBe(MAX_ZOOM)
+  })
+
+  it('lets an enlarged photo move until its edge meets the screen edge, never past', () => {
+    // a 400 x 300 photo centred on a 390 x 844 screen, at 2x it is 800 x 600
+    expect(panRange(195, 400, 2, 390)).toEqual({ min: -205, max: 205 })
+    expect(panRange(195, 400, 1, 390)).toEqual({ min: -5, max: 5 })
+    expect(panRange(422, 300, 2, 844)).toEqual({ min: 0, max: 0 }) // still shorter than the screen
+    // the photo's centre is 20 px above the screen's (a bar over it, a thin edge under it)
+    expect(panRange(402, 300, 4, 844)).toEqual({ min: 844 - 402 - 600, max: 600 - 402 })
+    expect(clampPan({ x: 999, y: -50 }, { x: { min: -205, max: 205 }, y: { min: 0, max: 0 } })).toEqual({ x: 205, y: 0 })
+    expect(clampPan({ x: -300, y: 20 }, { x: { min: -205, max: 205 }, y: { min: -40, max: 40 } })).toEqual({ x: -205, y: 20 })
+  })
+
+  it('keeps the point under the fingers while the scale changes', () => {
+    const center = { x: 200, y: 400 }
+    const finger = { x: 300, y: 450 }
+    const offset = zoomAbout(finger, finger, center, { x: 0, y: 0 }, 1, 2)
+    // the point of the photo that was under the finger is under it still
+    const local = { x: (finger.x - center.x) / 1, y: (finger.y - center.y) / 1 }
+    expect(center.x + offset.x + 2 * local.x).toBe(finger.x)
+    expect(center.y + offset.y + 2 * local.y).toBe(finger.y)
+    // fingers that move together move the photo with them
+    const moved = zoomAbout(finger, { x: 320, y: 430 }, center, { x: 0, y: 0 }, 1, 1)
+    expect(moved).toEqual({ x: 20, y: -20 })
+  })
+
+  it('zooms at a double tap to 2.5x at the tapped point and back to 1x', () => {
+    expect(doubleTapScale(1)).toBe(TAP_ZOOM)
+    expect(doubleTapScale(TAP_ZOOM)).toBe(1)
+    expect(doubleTapScale(3.4)).toBe(1)
+    const center = { x: 195, y: 422 }
+    const tap = { x: 295, y: 422 }
+    expect(zoomAbout(tap, tap, center, { x: 0, y: 0 }, 1, TAP_ZOOM)).toEqual({ x: -150, y: 0 })
+  })
+
+  it('knows a double tap: close in time and place, never a far or a slow second tap', () => {
+    const first = { at: { x: 100, y: 100 }, time: 1000 }
+    expect(isDoubleTap(first, { x: 110, y: 105 }, 1200)).toBe(true)
+    expect(isDoubleTap(first, { x: 110, y: 105 }, 1500)).toBe(false)
+    expect(isDoubleTap(first, { x: 300, y: 100 }, 1200)).toBe(false)
+    expect(isDoubleTap(null, { x: 1, y: 1 }, 1)).toBe(false)
+  })
+
+  it('measures a pinch', () => {
+    expect(distance({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5)
+    expect(midpoint({ x: 0, y: 10 }, { x: 10, y: 30 })).toEqual({ x: 5, y: 20 })
   })
 })

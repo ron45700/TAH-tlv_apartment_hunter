@@ -36,6 +36,7 @@ import {
   type Loaded,
 } from './paging'
 import { navigate, postPath, useRoute } from './route'
+import { DEFAULT_SORT, forgetListChoices, keepSort, keepViewedOnly, storedSort, storedViewedOnly, type Sort } from './sort'
 import { PasswordScreen, SignIn, SignUp } from './screens/Account'
 import { Admin } from './screens/admin/Admin'
 import { Preferences } from './screens/Preferences'
@@ -108,9 +109,16 @@ export function App() {
   // Hiding (#464–#466, #468): the server says whether the bar is on the saved preferences.
   const [showHidden, setShowHidden] = useState(storedShowHidden)
   const [hiding, setHiding] = useState<{ on: boolean; count: number } | null>(null)
+  // The tab's two list choices (#543, #544): kept like "הצגת מוסתרים", never saved or part of the bar;
+  // "רק נצפו" is a signed-in user's alone, a guest's is never sent.
+  const [sort, setSort] = useState<Sort>(storedSort)
+  const [viewedChoice, setViewedChoice] = useState(storedViewedOnly)
+  // set by those two controls alone: the list that comes back from their change starts at the top
+  const topAfterLoad = useRef(false)
   const now = useNow()
   const phone = useMedia(PHONE)
   const openedFromList = useRef(false)
+  const viewedOnly = viewedChoice && !!user && !user.must_change_password
   const returnFocusTo = useRef<string | null>(null)
 
   useEffect(() => {
@@ -168,9 +176,14 @@ export function App() {
     const timer = window.setTimeout(
       () => {
         api
-          .cards(bar, PAGE, controller.signal, showHidden)
+          .cards(bar, PAGE, controller.signal, showHidden, sort, viewedOnly)
           .then((answer) => {
             setList(firstLoad(answer))
+            if (topAfterLoad.current) {
+              // a shorter list makes the browser stop a smooth scroll half way: finish it, at once
+              topAfterLoad.current = false
+              requestAnimationFrame(() => toTop('auto'))
+            }
             setHiding(answer.hiding === undefined ? null : { on: answer.hiding, count: answer.hidden_count ?? 0 })
             setFailed(false)
             setBarProblem(null)
@@ -191,9 +204,11 @@ export function App() {
       window.clearTimeout(retry)
       controller.abort()
     }
-  }, [bar, reloads, onAdmin, showHidden])
+  }, [bar, reloads, onAdmin, showHidden, sort, viewedOnly])
 
   useEffect(() => keepShowHidden(showHidden), [showHidden])
+  useEffect(() => keepSort(sort), [sort])
+  useEffect(() => keepViewedOnly(viewedChoice), [viewedChoice])
 
   // The next page of the load as its last cards come near the view (#376): the ids come from the
   // load's own order, so nothing is skipped or drawn twice. A page that fails is asked again.
@@ -207,13 +222,13 @@ export function App() {
     paging.current = true
     const from = list.order
     api
-      .cardsById(bar, ids, undefined, showHidden)
+      .cardsById(bar, ids, undefined, showHidden, viewedOnly)
       .then((page) => setList((current) => (current && current.order === from ? withPage(current, ids, page) : current)))
       .catch(() => window.setTimeout(() => setPageRetries((n) => n + 1), LOADING_RETRY_MS))
       .finally(() => {
         paging.current = false
       })
-  }, [list, bar, showHidden])
+  }, [list, bar, showHidden, viewedOnly])
   useEffect(() => {
     const target = sentinel.current
     if (!target || !list || list.next >= list.order.length) return
@@ -251,6 +266,10 @@ export function App() {
   const lastOpen = useRef<string | null>(null)
   const listNow = useRef(list)
   listNow.current = list
+  const sortNow = useRef(sort)
+  sortNow.current = sort
+  const viewedNow = useRef(viewedOnly)
+  viewedNow.current = viewedOnly
   useEffect(() => {
     if (route.name === 'post') lastOpen.current = route.id
   }, [route])
@@ -262,7 +281,7 @@ export function App() {
     returnFocusTo.current = null
     const current = listNow.current
     if (closed && current) {
-      const settled = withViewedSettled(current, closed)
+      const settled = withViewedSettled(current, closed, sortNow.current, viewedNow.current)
       if (settled !== current) {
         const was = current.cards.findIndex((card) => card.id === closed || card.post_ids.includes(closed))
         setList(settled)
@@ -338,7 +357,7 @@ export function App() {
   // tagged "מוסתרת" (#468, points 13–15). From the opened post, a card that leaves closes the post.
   const listNowForHide = useRef(list)
   listNowForHide.current = list
-  const leavesWhenHidden = hiding?.on === true && !showHidden
+  const leavesWhenHidden = viewedOnly || (hiding?.on === true && !showHidden)
   const unhideCard = useCallback((id: string, back?: { card: CardData; at: number }) => {
     api
       .unhide(id)
@@ -426,12 +445,19 @@ export function App() {
         }
       : undefined
 
+  const forgetChoices = useCallback(() => {
+    forgetListChoices() // signing in or out clears the sort and "רק נצפו" (#545)
+    setSort(DEFAULT_SORT)
+    setViewedChoice(false)
+  }, [])
+
   const signedIn = useCallback((next: SessionUser) => {
     forgetBar() // the bar opens on the saved preferences (#335)
+    forgetChoices()
     setBar(null)
     setUser(next)
     navigate(next.must_change_password ? '/password' : '/', { replace: true })
-  }, [])
+  }, [forgetChoices])
 
   const signOut = useCallback(() => {
     api
@@ -439,11 +465,12 @@ export function App() {
       .catch(() => undefined)
       .finally(() => {
         forgetBar()
+        forgetChoices()
         setBar(null)
         setUser(null)
         navigate('/', { replace: true })
       })
-  }, [])
+  }, [forgetChoices])
 
   const savedNow = useCallback(
     (next: Bar) => {
@@ -549,7 +576,27 @@ export function App() {
             names={names}
             phone={phone}
             hidden={
-              signedInUser && hiding?.on ? { count: hiding.count, show: showHidden, onShow: setShowHidden } : undefined
+              signedInUser && hiding?.on && !viewedOnly
+                ? { count: hiding.count, show: showHidden, onShow: setShowHidden }
+                : undefined
+            }
+            sort={sort}
+            onSort={(next) => {
+              setSort(next)
+              topAfterLoad.current = true
+              toTop()
+            }}
+            viewed={
+              signedInUser
+                ? {
+                    on: viewedOnly,
+                    onChange: (on) => {
+                      setViewedChoice(on)
+                      topAfterLoad.current = true
+                      toTop()
+                    },
+                  }
+                : undefined
             }
           />
         ) : (
@@ -563,7 +610,9 @@ export function App() {
           <Skeleton />
         ) : list.cards.length === 0 ? (
           <p className="empty">
-            {bar && !bar.room.enabled && !bar.whole_apartment.enabled
+            {viewedOnly
+              ? 'אין מודעות שנצפו ומתאימות לסינון הנוכחי.'
+              : bar && !bar.room.enabled && !bar.whole_apartment.enabled
               ? 'בחרו חדר בדירת שותפים או דירה שלמה כדי לראות מודעות.'
               : bar && barHeldCount(bar) > 0
                 ? 'אין מודעה שמתאימה לסינון. נסו לנקות אחד הערכים.'
@@ -573,7 +622,7 @@ export function App() {
           <>
             <div className="grid">
               {list.cards.map((card) => (
-                <Card key={card.id} card={card} now={now} onOpen={open} actions={cardActions} />
+                <Card key={card.id} card={card} now={now} onOpen={open} actions={cardActions} faded={!viewedOnly} />
               ))}
             </div>
             {list.next < list.order.length && <div ref={sentinel} className="sentinel" aria-hidden="true" />}
@@ -588,6 +637,13 @@ export function App() {
       <NoticeBar notice={notice} onDismiss={dismissNotice} />
     </>
   )
+}
+
+/** A changed sort or "רק נצפו" brings the user to the top, where the new order begins; only these
+ *  two controls do (not the filter, not "הצגת מוסתרים"). The focus stays on the control. */
+function toTop(behavior?: ScrollBehavior): void {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: behavior ?? (still ? 'auto' : 'smooth') })
 }
 
 function Skeleton() {

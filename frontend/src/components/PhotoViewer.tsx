@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { photoPosition } from '../format'
+import { usePinchZoom } from './usePinchZoom'
 import {
   clampIndex,
   indexFromScroll,
@@ -32,6 +33,8 @@ export function PhotoViewer({ photos, start, onClose }: Props) {
   current.current = index
   const close = useRef(onClose)
   close.current = onClose
+
+  const { zoomed, lastTouch } = usePinchZoom(track, index)
 
   const rtl = () => (track.current ? getComputedStyle(track.current).direction === 'rtl' : true)
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -100,12 +103,15 @@ export function PhotoViewer({ photos, start, onClose }: Props) {
 
   return createPortal(
     <div className="pv" role="dialog" aria-modal="true" aria-label="תמונות המודעה" tabIndex={-1} ref={dialog}>
-      <div className="pv-track" ref={track} onScroll={onScroll}>
+      <div className={zoomed ? 'pv-track is-zoomed' : 'pv-track'} ref={track} onScroll={onScroll}>
         {photos.map((src, i) => (
           <div
             key={src}
             className="pv-slide"
-            onClick={(event) => event.target === event.currentTarget && onClose()}
+            onClick={(event) => {
+              // a click on the dark closes for a mouse; a touch never does (a double tap there zooms)
+              if (event.target === event.currentTarget && !lastTouch.current && !zoomed) onClose()
+            }}
           >
             {shouldLoad(i, index) && (
               <img src={src} alt={`תמונה ${i + 1} מתוך ${total}`} decoding="async" draggable={false} />

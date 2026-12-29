@@ -3,6 +3,7 @@
 // skips or repeats an item, whatever changed meanwhile; it changes only on the next load. A card the
 // user flags or reports leaves in place, the count one less, with no reload (#377). Pure: no fetch.
 // The admin's lists page their rows the same way (3.8 (b), #397): an item is anything with an id.
+import type { Sort } from './sort'
 import type { CardData } from './types'
 
 /** The items of a list's first answer, and of each later page: whole rows at 2, 3, 4 and 6
@@ -49,12 +50,39 @@ export function withPage<T extends Item, P extends { cards: T[]; gone: string[] 
 
 const TIER_RANK = { preferences_met: 0, critical_met: 1, unknown: 2 } as const
 
+/** The price a card is sorted by: the lowest of several; null when not written or unclear
+ * (`policy/order.py`, `card_price`). */
+export function cardPrice(card: CardData): number | null {
+  const value = card.price?.value
+  return value && value.length > 0 ? Math.min(...value) : null
+}
+
+/** The apartment's size, never the room's (`card_size`); null when not written or unclear. */
+export function cardSize(card: CardData): number | null {
+  const value = card.size_sqm?.value
+  return value === null || value === undefined ? null : value
+}
+
+/** The chosen sort's key inside a tier: a card with no value comes after the ones with a value,
+ * whichever way the values run (`_chosen`). */
+function chosen(card: CardData, sort: Sort): readonly [number, number] {
+  if (sort === 'newest') return [0, 0]
+  const value = sort.startsWith('price') ? cardPrice(card) : cardSize(card)
+  if (value === null) return [1, 0]
+  return [0, sort.endsWith('_asc') ? value : -value]
+}
+
 /** Whether card `a` comes before card `b` in a user's list, as the server orders it
- * (`policy/order.py`): unviewed before viewed (#62), then the tier, then the newer last
- * publication, then the id. */
-function sortsBefore(a: CardData, b: CardData): boolean {
+ * (`policy/order.py`): unviewed before viewed (#62), then the tier, then the chosen sort (#543),
+ * then the newer last publication, then the id. */
+export function sortsBefore(a: CardData, b: CardData, sort: Sort = 'newest'): boolean {
   const key = (card: CardData) =>
-    [Number(card.viewed === true), TIER_RANK[card.evaluation.tier ?? 'unknown'], -Date.parse(card.last_published_at)] as const
+    [
+      Number(card.viewed === true),
+      TIER_RANK[card.evaluation.tier ?? 'unknown'],
+      ...chosen(card, sort),
+      -Date.parse(card.last_published_at),
+    ] as const
   const [x, y] = [key(a), key(b)]
   for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i]
   return a.id < b.id
@@ -65,12 +93,15 @@ function sortsBefore(a: CardData, b: CardData): boolean {
  * as not viewed comes back up. Its place is found among the cards drawn; a viewed card that sorts
  * after all of them while the load holds more goes to the end of the order, below every unviewed
  * card (its exact place among the viewed ones is the next load's). Nothing changes for a post the
- * load does not hold, or a card already in its place. */
-export function withViewedSettled(list: Loaded, postId: string): Loaded {
+ * load does not hold, or a card already in its place. In "רק נצפו" (#544 point 13) the order is the
+ * order opened, fixed: closing a post moves nothing, and a card marked as not viewed leaves the
+ * list. */
+export function withViewedSettled(list: Loaded, postId: string, sort: Sort = 'newest', viewedOnly = false): Loaded {
   const card = list.cards.find((each) => each.id === postId || each.post_ids.includes(postId))
   if (!card) return list
+  if (viewedOnly) return card.viewed === true ? list : withoutCard(list, postId)
   const rest = list.cards.filter((each) => each !== card)
-  const at = rest.findIndex((each) => sortsBefore(card, each))
+  const at = rest.findIndex((each) => sortsBefore(card, each, sort))
   const order = list.order.filter((id) => id !== card.id)
   if (at >= 0 || list.next >= list.order.length) {
     const cards = at >= 0 ? [...rest.slice(0, at), card, ...rest.slice(at)] : [...rest, card]

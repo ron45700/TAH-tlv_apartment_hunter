@@ -40,6 +40,8 @@ interface Props {
   now: Date
   onOpen: (id: string) => void
   actions?: CardActions
+  /** A viewed card looks faded (#467), except in "רק נצפו", where every card is viewed (#544). */
+  faded?: boolean
 }
 
 /** How a colour reads to a screen reader: the state in words (#323). */
@@ -52,7 +54,7 @@ export const COLOUR_WORDS: Record<Colour, string> = {
   missing: 'חסר',
 }
 
-export function Card({ card, now, onOpen, actions }: Props) {
+export function Card({ card, now, onOpen, actions, faded = true }: Props) {
   const kind = card.apartment_kind.value
   const corrected = new Set(card.evaluation.corrected)
   const line = kindLine(kind, card.evaluation.kind_marked, card.evaluation.option, card.post_nature === 'sublet_offer')
@@ -70,7 +72,7 @@ export function Card({ card, now, onOpen, actions }: Props) {
 
   return (
     <article
-      className={`card ${card.glow ? `glow-${card.glow}` : 'glow-none'}${card.viewed ? ' is-viewed' : ''}${card.hidden ? ' is-hidden' : ''}`}
+      className={`card ${card.glow ? `glow-${card.glow}` : 'glow-none'}${card.viewed && faded ? ' is-viewed' : ''}${card.hidden ? ' is-hidden' : ''}`}
     >
       <a
         className="open"

@@ -8723,3 +8723,107 @@ card with photos is "הגדלת התמונות במסך מלא".
 
 **Needs Ron.** The deploy (BACKLOG 20): the site's image only. A look on a real phone. The signed-in check above, if he
 wants it observed.
+
+## 2026-12-29 — Round 57: zoom in the photo viewer (#546); "סדר לפי" (#543); "רק נצפו" (#544, #545)
+
+No paid or external call, no server access, no production store, no Windows-store write (the browser checks ran over
+`serve --copy`, a dated copy in `data/store/site/`). Git read-only: the tree is left dirty.
+
+**Round 56 closed (docs).** Ron deployed it and looked at it on a computer and on his phone: happy. BACKLOG 20 is closed.
+Ron did not report on the signed-in viewed check; this round observed it (below).
+
+**Built.**
+- *Server (policy and wiring, no schema):* `policy/order.py` (`Sort`, `ordered(…, sort)`, `viewed_only`, `card_price`,
+  `card_size`), `UserDataStore.viewed_times` (a read), `web/filters.py` (`sort` and `viewed_only` on `POST /api/cards`,
+  `viewed_only` on `/api/cards/by-id`; `ListRequest`/`PageRequest` instead of tuples), `web/routes.py`.
+- *Front end:* `sort.ts` (the five sorts, their words, the tab's storage), `paging.ts` (`sortsBefore` per sort,
+  `withViewedSettled` for "רק נצפו"), `api.ts`, `App.tsx` (the two choices, cleared on sign-in and sign-out, an empty-list
+  line, `leavesWhenHidden` while "רק נצפו" is on), `FilterBar.tsx` (`ListControls`, `SortControl`), `Card.tsx` (`faded`),
+  `bar.css`. Zoom: `viewer.ts` (the math), `components/usePinchZoom.ts` (the touches), `PhotoViewer.tsx`, `viewer.css`.
+
+**Verified.**
+- `uv run pytest`: **2,530 passed** (5 min 10 s). `ruff check` and `ruff format --check`: clean. `npm test`: **135
+  passed** (one run in this session showed all ten files failing to start, with no test run, right after the JSON import and
+  the build ran in parallel; the next two runs were green). `npm run build`: clean.
+- New tests: `tests/test_policy_sort.py` (19: the 13 shared cases, the lowest of several prices, the apartment's size and
+  never the room's, ties by `shown_id`, the sort never changing a tier or what is shown; "רק נצפו" in the order opened,
+  several marks, a reopen, ties, unshown cards); `tests/test_web_list_choices.py` (17: a guest's sort, the default, an
+  unknown sort 422, nothing written, unviewed before viewed under a sort; "רק נצפו" in the order opened, a reopen, a card
+  viewed through any post, a guest's flag ignored, an empty list, hidden cards never (also with `show_hidden` and a temporary
+  filter), the current filter, later pages by id with no skip or repeat, by-id for a guest, the first viewed time kept, the
+  choices not saved); `frontend/src/sort.test.ts` (the same shared cases against `sortsBefore`, settling in "רק נצפו");
+  `viewer.test.ts` (the zoom math). The shared cases are `frontend/src/order_cases.json` (moved in part 2), read by both languages.
+- *Real Chromium (Playwright from a scratch folder, no project dependency), over `serve --copy` (port 8012), at 390x844
+  (touch), 834x1194 (an 11" iPad's size, touch), 1440x900 and 2560x1440, signed in as a throwaway user `scratch_user`
+  created in the scratch copy only, with a password made for the test (never Ron's).* Every sort at every size: the chip
+  says the chosen order in words; the first page is valid by (viewed split, tier, value, missing last); three pages loaded
+  by scrolling give exactly the server's `order` (123 cards); the sort survives a reload. "רק נצפו": three cards opened in
+  the order 2, 1, 3 listed as 3, 1, 2 (older marks follow); no card faded, the "נצפה" tag on every card; the sort control, the
+  "הצגת מוסתרים" switch and the "מוסתרות" words gone; the count is the cards shown; a reload keeps it; "הסתר" takes a card off
+  with the undo bringing it back; "סימון כלא נצפה" then closing the post removes the card; opening and closing a post moves
+  nothing; off again, the sort returns with its kept choice. Positions: from the right, "רק נצפו", "סדר לפי", "הצגת
+  מוסתרים", the sort immediately right of the hidden switch.
+- *The bar's height on the phone (390):* guest 91 px before, 123 after (+32); signed in 101 before, 137 after (+36): the one
+  more thin row. No sideways scroll (scroll width 390), no cut words (screenshots read). iPad: unchanged (151 and 205);
+  1440 and 2560: 139 before, 141 after.
+- *Zoom, with real two-finger touch events (CDP `Input.dispatchTouchEvent`), phone and iPad size:* a pinch to 2.5x and to
+  the 4x clamp; the page's own scale stays 1 and the page does not scroll; at 1x a real swipe turns the photo; while
+  enlarged a drag only moves the photo (the count unchanged), kept within the screen's edges on all four sides (one bug
+  found and fixed: a first version centred the limits on the screen, leaving a 28 px gap at the top because the photo sits
+  below a bar; they now use the photo's real centre); a pinch back in snaps to 1x; a double tap toggles 1x and 2.5x at the
+  tapped point; a double tap on the dark band zooms and does not close, a touch on the dark never closes; turning the phone
+  resets; another photo (iPad arrows) is at 1x and no image keeps a transform; the X and Back close it at 2.5x with the page
+  at scale 1 and the same scroll position.
+- *Signed in, round 56's open point:* across open, paging, pinch, double tap and close the network log held **no write at
+  all**; after a reload the card was still unviewed (`viewed: false`, no `is-viewed`); opening the post itself sent `POST
+  /api/viewed/<id>` and the API then answered `viewed: true` for those cards.
+
+**Not checked.** A real iPhone or any real touch device: the pinch and the swipe were synthetic touches in Chromium; in
+particular `touch-action: pan-x` on the photo (what lets a real pinch reach the page's own handler and keeps the page from
+zooming) is Chromium's behaviour, and Safari's was not seen. A screen reader. Safari and Firefox. Many photos' real
+loading on a slow link. A 40-day-sized store's cost of the sort (the sort adds a key, not a pass).
+
+**Decided by me.**
+- The latest-first direction: Ron corrected point 8 in the middle of the round (the example first read 2, 1, 3, the
+  correction 3, 1, 2); built and tested as corrected.
+- Decision numbers #543 (sort), #544 ("רק נצפו"), #545 (the two choices in the tab), #546 (zoom).
+- The phone's three choices sit on one new thin row under the status row, in the order "רק נצפו", "סדר לפי", "הצגת
+  מוסתרים"; "הצגת מוסתרים" moved there from the status row on a phone, so the sort is immediately right of it as on a
+  desktop. On a wider screen all three stay in the status line.
+- "סדר לפי" is a pill with a small panel of five radios (the `Popover` pattern), not a native `<select>`; "סדר לפי" is the
+  pill's word while the default is chosen.
+- While "רק נצפו" is on, "הצגת מוסתרים" and its words are not rendered; the server drops hidden cards there whatever the
+  bar says, and `hidden_count` is still sent (over the viewed cards).
+- The sort key is `(missing, ±value)` after the tier, then the newest, then `shown_id`; in the page the same key in
+  `sortsBefore`. `by-id` takes `viewed_only` only (the order asked is kept), and a card unviewed or hidden meanwhile is `gone`.
+- A touch on the dark never closes the viewer (a mouse click still does), so a double tap on the dark band cannot close it.
+- Zoom limits: 1x to 4x, a pinch released under 1.08x snaps to 1x, a double tap to 2.5x; touch pointers only; the track
+  keeps `touch-action: pan-x` at 1x and `none` once enlarged.
+- `ListRequest`/`PageRequest` replace the tuples `cards_request`/`by_id_request` returned (no test used them).
+
+**Needs Ron.** The deploy (BACKLOG 21): the site's image only. A look on a real phone and iPad: the pinch, the double tap,
+the sort and "רק נצפו". His judgement of the size sort in use (many posts state no size). The scratch copy
+`data/store/site/tlv_hunter.2026-12-29T184546.site.sqlite3` holds the throwaway `scratch_user` (gitignored; delete it when
+convenient). A "BACKLOG 19" question no longer applies: it was closed in round 56.
+
+### Round 57, part 2 (review: one blocker, two small fixes)
+
+- **Blocker.** `frontend/src/sort.test.ts` imported `../../tests/shared/order_cases.json`. The image's first stage copies
+  `frontend/` alone and `npm run build` runs `tsc` over all of `src/`, tests included, so the image build would have
+  failed with TS2307 (it passed here only because `tests/` exists). The file now lives at `frontend/src/order_cases.json`;
+  `sort.test.ts` and `tests/test_policy_sort.py` both read it there; `tests/shared/` is gone; DECISIONS #543 and the
+  file's own "about" text say so. Dockerfile and tsc settings unchanged.
+  Checked: `frontend/` copied alone (no `node_modules`, no `dist`) to a scratch folder, `npm ci` + `npm run build`: passes.
+  **The image itself was not built: the Docker daemon was not running.**
+- **Scroll to top.** Changing "סדר לפי" or "רק נצפו" (those two only) scrolls to the top: smooth, or at once under
+  `prefers-reduced-motion`, and again at once when the new list arrives (a shorter list had cut the smooth scroll short).
+  Focus stays on the control. Not on a filter, "הצגת מוסתרים", the first load, a reload or a post closing. Checked in
+  Chromium at 390x844 touch on the scratch copy, reduced motion included.
+- **Pinch on iOS.** The track keeps `touch-action: pan-x` at 1x; `usePinchZoom` adds non-passive `touchstart`/`touchmove`
+  listeners that `preventDefault` while two or more fingers are down (removed on unmount). Synthetic two-finger pinches
+  (horizontal, vertical, diagonal) enlarge to 2.5x with no `pointercancel`; a one-finger swipe at 1x still turns the photo.
+  **A real iPhone is still unchecked.**
+- `routes.py` `_cards` docstring: "in the order opened" → latest viewed first.
+- Verified: `npm test` 135, `tsc`, `npm run build`, ruff check and format, `test_policy_sort.py` + `test_web_list_choices.py` 36.
+- Left behind: scratch folder `scratchpad/imgbuild` (an `rm -rf` was refused by the safety check; not retried). BACKLOG 21
+  stays the deploy item.

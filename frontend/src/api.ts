@@ -5,6 +5,7 @@
 // `Origin: null` on a same-origin write, so each request asks for the "same-origin" policy: the
 // `Origin` is then the site's own, and no referrer ever leaves for another host.
 import type { Bar } from './bar'
+import type { Sort } from './sort'
 import type {
   CardsPage,
   CardsResponse,
@@ -65,11 +66,16 @@ export const api = {
   reference: (signal?: AbortSignal) => call<Reference>('GET', '/api/reference', undefined, signal),
   /** The cards for what the bar holds (#314, #315): a read; the bar is never saved. `first`: how
    * many come whole with the order (#376); 0, the count alone (#378). */
-  cards: (bar: Bar, first: number, signal?: AbortSignal, showHidden = false) =>
-    call<CardsResponse>('POST', '/api/cards', { ...bar, first, show_hidden: showHidden }, signal),
+  cards: (bar: Bar, first: number, signal?: AbortSignal, showHidden = false, sort: Sort = 'newest', viewedOnly = false) =>
+    call<CardsResponse>(
+      'POST',
+      '/api/cards',
+      { ...bar, first, show_hidden: showHidden, sort, viewed_only: viewedOnly },
+      signal,
+    ),
   /** A later page of a load: the cards of these ids, against the same bar (#376). */
-  cardsById: (bar: Bar, ids: string[], signal?: AbortSignal, showHidden = false) =>
-    call<CardsPage>('POST', '/api/cards/by-id', { bar, ids, show_hidden: showHidden }, signal),
+  cardsById: (bar: Bar, ids: string[], signal?: AbortSignal, showHidden = false, viewedOnly = false) =>
+    call<CardsPage>('POST', '/api/cards/by-id', { bar, ids, show_hidden: showHidden, viewed_only: viewedOnly }, signal),
   post: (id: string, signal?: AbortSignal) =>
     call<PostData>('GET', `/api/posts/${encodeURIComponent(id)}`, undefined, signal),
   session: () => call<{ user: SessionUser | null }>('GET', '/api/session'),

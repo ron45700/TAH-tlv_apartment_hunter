@@ -823,7 +823,7 @@ background** (#342), a cool tint, distinct from the white filter bar under it. *
 with a round avatar (the username's first letter on a sky-to-teal gradient), the username and a chevron; on a phone the
 avatar and the chevron only. A guest's "התחבר" and "הירשם" are pills of the same height.
 
-**(ii) The filter bar, redesigned (round 9, the reviewer's proposal for #335).** Ron found round 8's bar unclear. Its
+**(ii) The filter bar, redesigned (round 9, the reviewer's proposal for #335).** *Amended by #543–#545 (2026-12-29): the bar also holds "סדר לפי" and, for a signed-in user, "רק נצפו", beside "הצגת מוסתרים"; on a phone one more thin row under the status row; the two choices are the tab's, never saved, and not part of what the bar sends as a profile. The order of 3.6 (e) works inside a tier by that choice.* Ron found round 8's bar unclear. Its
 two hard parts were the "option being edited" (one row of controls that silently edited whichever kind chip was last
 clicked) and two buttons about saving. The new bar removes both. Under the header, sticky as the list scrolls:
 

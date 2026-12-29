@@ -4758,6 +4758,69 @@ the card changes. For everyone, guests included; Facebook and Yad2 cards alike; 
 
 Front end only: no API, Python, schema, field or filter change. Amends `PHASE_3.md` 3.7 (c) row 1 ("click enlarges" was
 the other options' text) and `BASELINE.md` ("The closed card", "Viewed posts"). *Approved by Ron, round 56 (2026-12-29).*
+*Amended by #546 (2026-12-29): custom zoom on touch screens is built.*
+
+### 543 — "סדר לפי": the list's order inside a tier, for everyone
+
+A new control "סדר לפי" in the bar, immediately to the right of "הצגת מוסתרים". Options: החדש ביותר (the default, the
+order before this), מחיר: מהנמוך לגבוה, מחיר: מהגבוה לנמוך, גודל: מהקטן לגדול, גודל: מהגדול לקטן; off the default the control
+shows the chosen order in words.
+
+- **Unviewed before viewed stays (#62, #467); inside each part the tiers never mix:** all of the first tier, then the
+  middle, then the bottom. The chosen order works only inside a tier: it never changes a tier, a glow or what is shown.
+  Ties: the newest last publication, then `shown_id`, as before.
+- **Price:** the post as users see it (corrections applied); several prices: the lowest, in both directions. **Size:**
+  `size_sqm`, the apartment's, never `room_size_sqm`. A price or a size not written or unclear: at the end of its tier, in
+  both directions.
+- For everyone, guests included, on the saved preferences and in a temporary filter alike.
+- **The server decides** (`policy/order.py`: `ordered(entries, viewed_ids, sort)`); `paging.ts`'s `sortsBefore` repeats it
+  to settle a card when its post closes. The two are tested on the same cases (`frontend/src/order_cases.json` (in `frontend/` so the image's build finds it), read by
+  `tests/test_policy_sort.py` and `frontend/src/sort.test.ts`).
+- Request input (transient, like `show_hidden`): `sort` on `POST /api/cards` (`newest`, `price_asc`, `price_desc`,
+  `size_asc`, `size_desc`; anything else is 422). Changing it loads the list again from the top.
+
+*Approved by Ron, round 57 (2026-12-29). Ron will judge the size sort in use and may remove it: many posts state no size
+(BACKLOG 21).*
+
+### 544 — "רק נצפו": only the cards the user has viewed, the latest viewed first
+
+A switch beside the sort control, on the saved preferences and in a temporary filter alike; **a guest does not see it, and
+a guest's flag is ignored by the server.** On: only the user's viewed cards that also pass the current filter.
+
+- **Order:** the latest viewed first. A card's time is its earliest `ViewedPost.viewed_at` over its posts (so a card with
+  several marks takes its earliest, and opening a card again moves nothing, #276). Ron's example: he opened card 2, then 1,
+  then 3, and the list shows 3, 1, 2. Ties: `shown_id`. **No tiers:** colours may mix here, on purpose (`policy/order.py`:
+  `viewed_only`). *Ron first wrote the example in the other direction and then chose "the latest viewed first".*
+- The order is fixed, so "סדר לפי" is not shown while the switch is on; its choice is kept for when it goes off.
+- **Hidden cards are never shown there**, whatever "הצגת מוסתרים" says and also in a temporary filter; while the switch is on
+  "הצגת מוסתרים" and the "N מוסתרות" words are not shown either, and that switch's state is kept.
+- The count is the number of cards shown; an empty list says so in its own words ("אין מודעות שנצפו ומתאימות לסינון
+  הנוכחי."). Cards are drawn in their normal colours, not faded; the "נצפה" tag stays.
+- Hiding a card there takes it off the list with the usual undo. A card marked as not viewed leaves the list when its post
+  closes; closing a post otherwise moves nothing.
+- **by-id applies the same rule as the first page** (`viewed_only` on `POST /api/cards/by-id`): a card not viewed, or
+  hidden, is `gone`; a page of a load never skips or repeats a card.
+- A read method `UserDataStore.viewed_times(user_id) -> dict[listing_id, viewed_at]` is added (approved). No stored schema,
+  field or filter rule changes and no new store write.
+
+*Approved by Ron, round 57 (2026-12-29); point 8's direction corrected by Ron the same day.*
+
+### 545 — The two choices live in the tab only
+
+The sort and "רק נצפו" are kept in `sessionStorage` (`tlv.sort`, `tlv.viewedOnly`), like "הצגת מוסתרים"; they are never
+saved in the profile and are not part of the bar. They do not affect alerts, the preferences page's count, or whether the bar
+counts as standing on the saved preferences. Signing in or out clears both (not "הצגת מוסתרים", which was never cleared).
+*Approved by Ron, round 57.*
+
+### 546 — Zoom in the photo viewer, on touch screens
+
+Amends #542 ("custom zoom" is no longer out of scope). On a phone or a tablet: a pinch enlarges the photo itself, not the
+page, from 1x to 4x; a double tap toggles 1x and 2.5x at the tapped point; while enlarged one finger moves the photo, kept
+within its edges. At 1x a swipe turns the photo, as before; while enlarged a swipe only moves it. The zoom resets when the
+photo changes, when the phone is turned and when the viewer closes; a pinch, a drag or a double tap never closes the viewer
+(a touch on the dark never closes it; a mouse click there still does), and Back and the X close it at any zoom. The
+computer's viewer is unchanged (touch pointers only). No new dependency: `usePinchZoom.ts` over pointer events, the math
+in `viewer.ts`. *Approved by Ron, round 57.*
 
 ---
 

@@ -113,6 +113,10 @@ class UserDataStore(Protocol):
 
     def viewed_listing_ids(self, user_id: str) -> set[str]: ...
 
+    def viewed_times(self, user_id: str) -> dict[str, datetime]:
+        """Each viewed post's `viewed_at`, by listing id: "רק נצפו"'s order (#544). A read."""
+        ...
+
     def hide(self, user_id: str, listing_id: str, at: datetime) -> None:
         """ "הסתר" (#464, #468): inserted only if absent, so pressing again keeps the first time."""
         ...

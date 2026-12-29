@@ -8,7 +8,10 @@
 // the same rows and "הצגת N מודעות". Hiding (#465, #468, point 15): on the saved preferences, for a
 // signed-in user, the status line carries "הצגת מוסתרים" and, with it off, "· M מוסתרות"; the
 // switch is the tab's, never saved, and absent in a temporary filter, where it would change nothing.
-import { useEffect, useState, type ReactNode } from 'react'
+// The list's two other tab-only choices (#543, #544), beside it: "סדר לפי" (for everyone) and, for a
+// signed-in user, "רק נצפו", which takes the sort and "הצגת מוסתרים" away while it is on. On a phone
+// the three sit on one more thin row under the status row.
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import {
   OPTIONS,
   OPTION_NAMES,
@@ -22,6 +25,7 @@ import {
   type OptionName,
   type SearchOption,
 } from '../bar'
+import { DEFAULT_SORT, SORTS, SORT_WORDS, type Sort } from '../sort'
 import type { AreaGroup } from '../types'
 import { Popover, Switch } from './controls'
 import { AreasField, MoreFields, PriceField, RangeField } from './fields'
@@ -40,6 +44,11 @@ interface Props {
   phone: boolean
   /** On the saved preferences only (the server's word): how many cards are hidden, the switch. */
   hidden?: { count: number; show: boolean; onShow: (show: boolean) => void }
+  /** The chosen order inside a tier (#543). */
+  sort: Sort
+  onSort: (sort: Sort) => void
+  /** "רק נצפו" (#544): a signed-in user's only; absent for a guest. */
+  viewed?: { on: boolean; onChange: (on: boolean) => void }
 }
 
 export function FilterBar(props: Props) {
@@ -84,10 +93,13 @@ export function FilterBar(props: Props) {
           {kinds}
           {noKindLine}
           <div className="bar-statusrow">
-            <Status {...props} />
+            <Status {...props} controls={false} />
             <button type="button" className="barbtn" onClick={() => setSheet(true)} aria-haspopup="dialog">
               {held ? `סינון (${held})` : 'סינון'}
             </button>
+          </div>
+          <div className="bar-listrow">
+            <ListControls {...props} />
           </div>
           {error}
         </div>
@@ -113,7 +125,8 @@ export function FilterBar(props: Props) {
   )
 }
 
-function Status({ standing, count, onReset, hidden }: Props) {
+function Status(props: Props & { controls?: boolean }) {
+  const { standing, count, onReset, hidden, controls = true } = props
   return (
     <div className="bar-status">
       <span aria-live="polite">
@@ -132,7 +145,63 @@ function Status({ standing, count, onReset, hidden }: Props) {
           ההעדפות שלי
         </button>
       )}
+      {controls && <ListControls {...props} />}
+    </div>
+  )
+}
+
+/** "רק נצפו", "סדר לפי" and "הצגת מוסתרים", in that order from the right: the sort sits immediately
+ *  to the right of "הצגת מוסתרים". With "רק נצפו" on, the order is fixed and hidden cards are never
+ *  shown, so the other two are not offered (their choices are kept). */
+function ListControls({ sort, onSort, viewed, hidden }: Props) {
+  const only = viewed?.on === true
+  return (
+    <>
+      {viewed && <Switch label="רק נצפו" checked={viewed.on} onChange={viewed.onChange} />}
+      {!only && <SortControl sort={sort} onSort={onSort} />}
       {hidden && <Switch label="הצגת מוסתרים" checked={hidden.show} onChange={hidden.onShow} />}
+    </>
+  )
+}
+
+/** "סדר לפי": a pill with a small panel of five options; off the default it says the chosen order
+ *  in words. */
+function SortControl({ sort, onSort }: { sort: Sort; onSort: (sort: Sort) => void }) {
+  const [open, setOpen] = useState(false)
+  const name = useId()
+  const chosen = sort !== DEFAULT_SORT
+  return (
+    <div className="bchip-wrap sortctl">
+      <button
+        type="button"
+        className={chosen ? 'bchip is-held' : 'bchip'}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={`סדר לפי: ${SORT_WORDS[sort]}`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {chosen ? SORT_WORDS[sort] : 'סדר לפי'}
+      </button>
+      {open && (
+        <Popover label="סדר לפי" onClose={() => setOpen(false)}>
+          <div className="sortopts" role="radiogroup" aria-label="סדר לפי">
+            {SORTS.map((option) => (
+              <label key={option} className={option === sort ? 'sortopt is-on' : 'sortopt'}>
+                <input
+                  type="radio"
+                  name={name}
+                  checked={option === sort}
+                  onChange={() => {
+                    onSort(option)
+                    setOpen(false)
+                  }}
+                />
+                {SORT_WORDS[option]}
+              </label>
+            ))}
+          </div>
+        </Popover>
+      )}
     </div>
   )
 }

@@ -333,6 +333,15 @@ class SqliteUserDataStore:
             ).fetchall()
         return {listing_id for (listing_id,) in rows}
 
+    def viewed_times(self, user_id: str) -> dict[str, datetime]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT listing_id, doc FROM viewed_posts WHERE user_id = ?", (user_id,)
+            ).fetchall()
+        return {
+            listing_id: ViewedPost.model_validate_json(doc).viewed_at for listing_id, doc in rows
+        }
+
     # --- hidden posts (#464–#466, #468) ---
 
     def hide(self, user_id: str, listing_id: str, at: datetime) -> None:

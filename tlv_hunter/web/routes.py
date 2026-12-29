@@ -44,7 +44,7 @@ from tlv_hunter.contracts.profile import Profile
 from tlv_hunter.contracts.user import User
 from tlv_hunter.dedup.stage_b import Card
 from tlv_hunter.policy.evaluate import evaluate
-from tlv_hunter.policy.order import card_hidden, card_viewed, ordered
+from tlv_hunter.policy.order import Sort, card_hidden, card_viewed, ordered, viewed_only
 from tlv_hunter.state.runs import SqliteRunStore
 from tlv_hunter.store.sqlite import SqliteRepository
 from tlv_hunter.userdata.base import OpenReportExists, UserDataStore
@@ -129,10 +129,18 @@ async def cards_for_bar(request: Request) -> Response:
     site = _site(request)
     body = await request.body()
     try:
-        profile, first, show_hidden = cards_request(body, site.clock())
+        asked = cards_request(body, site.clock())
     except ValueError as error:
         raise HTTPException(status_code=422, detail=_refusal(error)) from None
-    return _cards(site, profile, _list_user(request, site), first, show_hidden)
+    return _cards(
+        site,
+        asked.profile,
+        _list_user(request, site),
+        asked.first,
+        asked.show_hidden,
+        asked.sort,
+        asked.viewed_only,
+    )
 
 
 @router.get("/cards")
@@ -151,15 +159,17 @@ async def cards_by_id(request: Request) -> Response:
     site = _site(request)
     body = await request.body()
     try:
-        profile, ids, show_hidden = by_id_request(body, site.clock())
+        asked = by_id_request(body, site.clock())
     except ValueError as error:
         raise HTTPException(status_code=422, detail=_refusal(error)) from None
+    profile, ids, show_hidden = asked.profile, asked.ids, asked.show_hidden
     user = _list_user(request, site)
+    only_viewed = asked.viewed_only and user is not None  # a guest's flag is ignored (#544)
     snapshot = site.grouping.current().snapshot
     now = site.clock()
     viewed_ids = site.userdata.viewed_listing_ids(user.user_id) if user is not None else set()
     hidden_ids = site.userdata.hidden_listing_ids(user.user_id) if user is not None else set()
-    leaves_hidden = _hiding(site, user, profile) and not show_hidden
+    leaves_hidden = only_viewed or (_hiding(site, user, profile) and not show_hidden)
     cards, gone, given = [], [], set()
     for listing_id in ids:
         card = snapshot.card_of.get(listing_id)
@@ -169,6 +179,9 @@ async def cards_by_id(request: Request) -> Response:
             continue
         hidden = card_hidden(card, hidden_ids)
         if hidden and leaves_hidden:  # hidden meanwhile (another tab): it leaves the load
+            gone.append(listing_id)
+            continue
+        if only_viewed and not card_viewed(card, viewed_ids):  # unviewed meanwhile: it leaves
             gone.append(listing_id)
             continue
         if card.shown_id in given:
@@ -604,14 +617,22 @@ def _hiding(site: Site, user: User | None, profile: Profile) -> bool:
 
 
 def _cards(
-    site: Site, profile: Profile, user: User | None, first: int, show_hidden: bool = False
+    site: Site,
+    profile: Profile,
+    user: User | None,
+    first: int,
+    show_hidden: bool = False,
+    sort: Sort = "newest",
+    only_viewed: bool = False,
 ) -> Response:
     """Every card is evaluated and ordered; `order` holds the whole order of this load (each
     card's shown id), and `cards` the first `first` of it whole (#376). `first` 0: the count alone,
     no order (#378). For a signed-in user (#464–#466, #468): `hiding` says whether the bar holds
     the saved preferences; there, with `show_hidden` off, the hidden cards leave the list and the
     count; `hidden_count` is how many of the shown cards are hidden; each card carries `hidden`,
-    and a hidden card that is shown keeps its place."""
+    and a hidden card that is shown keeps its place. `sort` orders inside a tier (#543).
+    `only_viewed`, a signed-in user's (#544): only the user's viewed cards, the latest viewed first,
+    no tiers, and a hidden card never, whatever `show_hidden` says."""
     held = site.grouping.current()
     now = site.clock()
     started = time.perf_counter()
@@ -620,11 +641,16 @@ def _cards(
     started = time.perf_counter()
     viewed_ids = site.userdata.viewed_listing_ids(user.user_id) if user is not None else set()
     hidden_ids = site.userdata.hidden_listing_ids(user.user_id) if user is not None else set()
-    shown = ordered(entries, viewed_ids=viewed_ids)  # unviewed before viewed (#62)
     hiding = _hiding(site, user, profile)
-    hidden_count = sum(card_hidden(card, hidden_ids) for card, _ in shown)
-    if hiding and not show_hidden:
+    if only_viewed and user is not None:
+        shown = viewed_only(entries, site.userdata.viewed_times(user.user_id))
+        hidden_count = sum(card_hidden(card, hidden_ids) for card, _ in shown)
         shown = [(card, ev) for card, ev in shown if not card_hidden(card, hidden_ids)]
+    else:
+        shown = ordered(entries, viewed_ids=viewed_ids, sort=sort)  # unviewed before viewed (#62)
+        hidden_count = sum(card_hidden(card, hidden_ids) for card, _ in shown)
+        if hiding and not show_hidden:
+            shown = [(card, ev) for card, ev in shown if not card_hidden(card, hidden_ids)]
     order_ms = _ms_since(started)
     started = time.perf_counter()
     names = site.area_names

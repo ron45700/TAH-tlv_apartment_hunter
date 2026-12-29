@@ -919,3 +919,75 @@
   padding: 0 6px;
   font-size: 0.92rem;
 }
+
+/* --- the list's two choices (#543, #544): "סדר לפי" and "רק נצפו" beside "הצגת מוסתרים" --- */
+.sortopts {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+}
+
+.sortopt {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.sortopt:hover {
+  background: #f0f8fa;
+}
+
+.sortopt.is-on {
+  background: #e3f3f6;
+  color: #0b4d5e;
+  font-weight: 700;
+}
+
+.sortopt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sortopt:has(input:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* the sort's panel is narrower than the other panels */
+.sortctl .popover {
+  width: max-content;
+  min-width: 230px;
+}
+
+/* the phone: one more thin row under the status row, the three choices side by side */
+.bar-listrow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.bar-listrow:empty {
+  display: none;
+}
+
+.bar-listrow .switch {
+  flex: none;
+  font-size: 0.8rem;
+  gap: 5px;
+}
+
+.bar-listrow .bchip {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 0.8rem;
+  max-width: 11.5rem;
+}

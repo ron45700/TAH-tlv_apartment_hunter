@@ -1,0 +1,135 @@
+{
+  "about": "The list's order inside a user's tiers, as policy/order.py and frontend/src/paging.ts's sortsBefore must both give it (DECISIONS.md #543). Read by tests/test_policy_sort.py and frontend/src/sort.test.ts (it lives in frontend/src so the image's build, which copies frontend/ alone, finds it). price/size: null is not written, \"unclear\" is unclear, else the value as users see it; base_price/base_size: the model's value a correction then replaced; hours: last publication, in hours after the first.",
+  "cases": [
+    {
+      "name": "price ascending: unviewed before viewed, then the tiers, then the lowest price",
+      "sort": "price_asc",
+      "cards": [
+        {"name": "A", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [5000]},
+        {"name": "B", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [3000]},
+        {"name": "C", "tier": "critical_met", "viewed": false, "hours": 2, "price": [1000]},
+        {"name": "D", "tier": "preferences_met", "viewed": true, "hours": 3, "price": [2000]},
+        {"name": "E", "tier": "unknown", "viewed": false, "hours": 4, "price": [100]}
+      ],
+      "expected": ["B", "A", "C", "E", "D"]
+    },
+    {
+      "name": "price descending: the same split, the highest first",
+      "sort": "price_desc",
+      "cards": [
+        {"name": "A", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [5000]},
+        {"name": "B", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [3000]},
+        {"name": "C", "tier": "critical_met", "viewed": false, "hours": 2, "price": [1000]},
+        {"name": "D", "tier": "preferences_met", "viewed": true, "hours": 3, "price": [2000]},
+        {"name": "E", "tier": "unknown", "viewed": false, "hours": 4, "price": [100]}
+      ],
+      "expected": ["A", "B", "C", "E", "D"]
+    },
+    {
+      "name": "several prices: the lowest one, in both directions",
+      "sort": "price_asc",
+      "cards": [
+        {"name": "F", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [9000, 2000]},
+        {"name": "G", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [3000]}
+      ],
+      "expected": ["F", "G"]
+    },
+    {
+      "name": "several prices, descending: still the lowest one",
+      "sort": "price_desc",
+      "cards": [
+        {"name": "F", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [9000, 2000]},
+        {"name": "G", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [3000]}
+      ],
+      "expected": ["G", "F"]
+    },
+    {
+      "name": "price not written or unclear: the end of the tier, ascending",
+      "sort": "price_asc",
+      "cards": [
+        {"name": "H", "tier": "critical_met", "viewed": false, "hours": 5, "price": null},
+        {"name": "I", "tier": "critical_met", "viewed": false, "hours": 1, "price": "unclear"},
+        {"name": "J", "tier": "critical_met", "viewed": false, "hours": 0, "price": [4000]},
+        {"name": "K", "tier": "critical_met", "viewed": false, "hours": 2, "price": [6000]},
+        {"name": "L", "tier": "unknown", "viewed": false, "hours": 9, "price": [10]}
+      ],
+      "expected": ["J", "K", "H", "I", "L"]
+    },
+    {
+      "name": "price not written or unclear: the end of the tier, descending too",
+      "sort": "price_desc",
+      "cards": [
+        {"name": "H", "tier": "critical_met", "viewed": false, "hours": 5, "price": null},
+        {"name": "I", "tier": "critical_met", "viewed": false, "hours": 1, "price": "unclear"},
+        {"name": "J", "tier": "critical_met", "viewed": false, "hours": 0, "price": [4000]},
+        {"name": "K", "tier": "critical_met", "viewed": false, "hours": 2, "price": [6000]},
+        {"name": "L", "tier": "unknown", "viewed": false, "hours": 9, "price": [10]}
+      ],
+      "expected": ["K", "J", "H", "I", "L"]
+    },
+    {
+      "name": "size ascending: the apartment's size, the unwritten and unclear at the end",
+      "sort": "size_asc",
+      "cards": [
+        {"name": "M", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [1], "size": 80},
+        {"name": "N", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [1], "size": 45.5},
+        {"name": "O", "tier": "preferences_met", "viewed": false, "hours": 2, "price": [1], "size": null},
+        {"name": "P", "tier": "preferences_met", "viewed": false, "hours": 3, "price": [1], "size": "unclear"},
+        {"name": "Q", "tier": "critical_met", "viewed": false, "hours": 4, "price": [1], "size": 10}
+      ],
+      "expected": ["N", "M", "P", "O", "Q"]
+    },
+    {
+      "name": "size descending: the unwritten and unclear still at the end",
+      "sort": "size_desc",
+      "cards": [
+        {"name": "M", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [1], "size": 80},
+        {"name": "N", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [1], "size": 45.5},
+        {"name": "O", "tier": "preferences_met", "viewed": false, "hours": 2, "price": [1], "size": null},
+        {"name": "P", "tier": "preferences_met", "viewed": false, "hours": 3, "price": [1], "size": "unclear"},
+        {"name": "Q", "tier": "critical_met", "viewed": false, "hours": 4, "price": [1], "size": 10}
+      ],
+      "expected": ["M", "N", "P", "O", "Q"]
+    },
+    {
+      "name": "a correction counts: the price and size as users see them",
+      "sort": "price_asc",
+      "cards": [
+        {"name": "R", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [1500], "base_price": [9000]},
+        {"name": "S", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [2000]},
+        {"name": "T", "tier": "preferences_met", "viewed": false, "hours": 2, "price": null, "base_price": [100]}
+      ],
+      "expected": ["R", "S", "T"]
+    },
+    {
+      "name": "a corrected size counts",
+      "sort": "size_asc",
+      "cards": [
+        {"name": "R", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [1], "size": 30, "base_size": 90},
+        {"name": "S", "tier": "preferences_met", "viewed": false, "hours": 1, "price": [1], "size": 60}
+      ],
+      "expected": ["R", "S"]
+    },
+    {
+      "name": "equal values: the newest last publication first, in both directions",
+      "sort": "price_desc",
+      "cards": [
+        {"name": "U", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [4000]},
+        {"name": "V", "tier": "preferences_met", "viewed": false, "hours": 7, "price": [4000]},
+        {"name": "W", "tier": "preferences_met", "viewed": false, "hours": 3, "price": [4000]}
+      ],
+      "expected": ["V", "W", "U"]
+    },
+    {
+      "name": "the default order is today's: the tier, then the newest",
+      "sort": "newest",
+      "cards": [
+        {"name": "X", "tier": "preferences_met", "viewed": false, "hours": 0, "price": [9000]},
+        {"name": "Y", "tier": "preferences_met", "viewed": false, "hours": 5, "price": [100]},
+        {"name": "Z", "tier": "critical_met", "viewed": false, "hours": 9, "price": [1]},
+        {"name": "V", "tier": "preferences_met", "viewed": true, "hours": 8, "price": [1]}
+      ],
+      "expected": ["Y", "X", "Z", "V"]
+    }
+  ]
+}

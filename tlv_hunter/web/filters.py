@@ -10,6 +10,7 @@ The preferences page sends the same shape (`PUT /api/profile`, build step 5): `o
 it the user's own `Profile`, which only that endpoint saves (#335).
 """
 
+from dataclasses import dataclass
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,6 +21,7 @@ from tlv_hunter.contracts.profile import (
     SearchOption,
     new_profile,
 )
+from tlv_hunter.policy.order import Sort
 
 GUEST_USER_ID = "0" * 32
 
@@ -46,6 +48,10 @@ class CardsRequest(Bar):
 
     first: int = Field(default=FIRST_CARDS, ge=0, le=MOST_BY_ID)
     show_hidden: bool = False
+    sort: Sort = "newest"
+    """The tab's chosen order, inside a tier (#543); never saved."""
+    viewed_only: bool = False
+    """"רק נצפו" (#544), never saved; a guest's is ignored."""
 
 
 class ByIdRequest(BaseModel):
@@ -56,6 +62,7 @@ class ByIdRequest(BaseModel):
     bar: Bar
     ids: list[str] = Field(min_length=1, max_length=MOST_BY_ID)
     show_hidden: bool = False
+    viewed_only: bool = False
 
 
 def transient_profile(body: bytes, now: datetime) -> Profile:
@@ -65,17 +72,47 @@ def transient_profile(body: bytes, now: datetime) -> Profile:
     return owned_profile(body, GUEST_USER_ID, now)
 
 
-def cards_request(body: bytes, now: datetime) -> tuple[Profile, int, bool]:
-    """A list request: the transient profile, `first` and `show_hidden`; the same refusals as the
-    bar."""
+@dataclass(frozen=True)
+class ListRequest:
+    """What a list request asks, besides the bar's profile: nothing here is ever saved."""
+
+    profile: Profile
+    first: int
+    show_hidden: bool
+    sort: Sort
+    viewed_only: bool
+
+
+@dataclass(frozen=True)
+class PageRequest:
+    profile: Profile
+    ids: list[str]
+    show_hidden: bool
+    viewed_only: bool
+
+
+def cards_request(body: bytes, now: datetime) -> ListRequest:
+    """A list request: the transient profile, `first`, `show_hidden`, `sort` and `viewed_only`; the
+    same refusals as the bar."""
     request = CardsRequest.model_validate_json(body)
-    return _profile(request, GUEST_USER_ID, now), request.first, request.show_hidden
+    return ListRequest(
+        _profile(request, GUEST_USER_ID, now),
+        request.first,
+        request.show_hidden,
+        request.sort,
+        request.viewed_only,
+    )
 
 
-def by_id_request(body: bytes, now: datetime) -> tuple[Profile, list[str], bool]:
-    """A later page's request: the transient profile, the ids asked and `show_hidden`."""
+def by_id_request(body: bytes, now: datetime) -> PageRequest:
+    """A later page's request: the profile, the ids asked, `show_hidden` and `viewed_only`."""
     request = ByIdRequest.model_validate_json(body)
-    return _profile(request.bar, GUEST_USER_ID, now), request.ids, request.show_hidden
+    return PageRequest(
+        _profile(request.bar, GUEST_USER_ID, now),
+        request.ids,
+        request.show_hidden,
+        request.viewed_only,
+    )
 
 
 def same_values(bar: Profile, saved: Profile) -> bool:
