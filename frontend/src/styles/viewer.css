@@ -1,0 +1,183 @@
+﻿/* The photo viewer (DECISIONS #542): a dark full-screen dialog over everything. Its own file, so a
+   new card design keeps it as it is. */
+.track.is-zoomable {
+  cursor: zoom-in;
+}
+
+.pv {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  height: 100dvh;
+  background: rgb(10 12 15 / 0.97);
+  color: #ffffff;
+  outline: none;
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+.pv-track {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+}
+
+.pv-track::-webkit-scrollbar {
+  display: none;
+}
+
+.pv-slide {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: calc(56px + env(safe-area-inset-top)) 72px calc(16px + env(safe-area-inset-bottom));
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.pv-slide img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain; /* the whole photo, never cropped */
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pv-close,
+.pv-nav {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 50%;
+  background: rgb(29 35 43 / 0.85);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.pv-close:hover,
+.pv-nav:hover {
+  background: rgb(60 68 80 / 0.95);
+}
+
+.pv-close:focus-visible,
+.pv-nav:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* the X and the arrows are drawn in CSS: controls, not state glyphs */
+.pv-close {
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+}
+
+.pv-close::before,
+.pv-close::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 20px;
+  height: 2px;
+  background: currentColor;
+  rotate: 45deg;
+}
+
+.pv-close::after {
+  rotate: -45deg;
+}
+
+.pv-nav {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.pv-nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 11px;
+  height: 11px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+
+/* right to left: the previous photo is at the right, the next at the left */
+.pv-nav.prev {
+  right: calc(12px + env(safe-area-inset-right));
+}
+
+.pv-nav.prev::before {
+  rotate: 45deg;
+  translate: -2px 0;
+}
+
+.pv-nav.next {
+  left: calc(12px + env(safe-area-inset-left));
+}
+
+.pv-nav.next::before {
+  rotate: -135deg;
+  translate: 2px 0;
+}
+
+.pv-nav.is-off {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.pv-count {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: 0;
+  left: 0;
+  width: max-content;
+  margin: 0 auto;
+  padding: 0 14px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* the phone: the photo takes the whole screen, a swipe turns it, no arrows */
+@media (max-width: 699.98px) {
+  .pv-slide {
+    padding: calc(56px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);
+  }
+
+  .pv-nav {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pv {
+    animation: pv-in 0.15s ease-out;
+  }
+
+  @keyframes pv-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-track {
+    scroll-behavior: auto;
+  }
+}

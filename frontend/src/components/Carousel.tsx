@@ -2,9 +2,13 @@
 // track the finger swipes, arrows on hover (drawn in CSS: controls, not state glyphs), dots and a
 // "1/5" count. Photos load lazily, as they come near the view (#330 point 12). A post with no photo
 // but a video shows the link to the video in the photo's place, never "no photos" (round 9).
-import { useRef, useState } from 'react'
+// On the closed card (variant "card") a press or Enter on the photos opens the photo viewer
+// (DECISIONS #542); it marks nothing as viewed. A swipe only pages the track.
+import { useEffect, useRef, useState } from 'react'
 import { photoPosition } from '../format'
 import type { Source } from '../types'
+import { enterViewer, indexFromScroll, leaveViewer } from '../viewer'
+import { PhotoViewer } from './PhotoViewer'
 
 interface Props {
   photos: string[]
@@ -19,7 +23,28 @@ interface Props {
 export function Carousel({ photos, videos, variant, eager = false, source = 'facebook' }: Props) {
   const track = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
+  const [viewerAt, setViewerAt] = useState<number | null>(null)
+  const owner = useRef({}).current
+  const wasOpen = useRef(false)
   const total = photos.length
+  const zoomable = variant === 'card' && total > 0
+
+  // the viewer closed (by any way): the focus returns to the photos, the page does not move
+  useEffect(() => {
+    if (viewerAt === null && wasOpen.current) track.current?.focus({ preventScroll: true })
+    wasOpen.current = viewerAt !== null
+  }, [viewerAt])
+  // a card that goes while its viewer is open leaves no history entry behind
+  useEffect(() => () => void leaveViewer(owner), [owner])
+
+  const openViewer = () => {
+    enterViewer(owner, () => setViewerAt(null))
+    setViewerAt(index)
+  }
+  const closeViewer = () => {
+    leaveViewer(owner)
+    setViewerAt(null)
+  }
 
   if (total === 0) {
     return (
@@ -38,7 +63,7 @@ export function Carousel({ photos, videos, variant, eager = false, source = 'fac
   const onScroll = () => {
     const el = track.current
     if (!el || el.clientWidth === 0) return
-    setIndex(Math.min(total - 1, Math.round(Math.abs(el.scrollLeft) / el.clientWidth)))
+    setIndex(indexFromScroll(el.scrollLeft, el.clientWidth, total))
   }
 
   // The page is right to left: the next photo lies to the left.
@@ -53,7 +78,25 @@ export function Carousel({ photos, videos, variant, eager = false, source = 'fac
 
   return (
     <div className={`car car-${variant}`}>
-      <div className="track" ref={track} onScroll={onScroll} tabIndex={0} aria-label="תמונות המודעה">
+      <div
+        className={zoomable ? 'track is-zoomable' : 'track'}
+        ref={track}
+        onScroll={onScroll}
+        tabIndex={0}
+        aria-label={zoomable ? 'הגדלת התמונות במסך מלא' : 'תמונות המודעה'}
+        role={zoomable ? 'button' : undefined}
+        aria-haspopup={zoomable ? 'dialog' : undefined}
+        onClick={zoomable ? openViewer : undefined}
+        onKeyDown={
+          zoomable
+            ? (event) => {
+                if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+                event.preventDefault()
+                openViewer()
+              }
+            : undefined
+        }
+      >
         {photos.map((src, i) => (
           <img
             key={src}
@@ -84,6 +127,7 @@ export function Carousel({ photos, videos, variant, eager = false, source = 'fac
         </>
       )}
       {videos.length > 0 && <span className="vchip">וידאו</span>}
+      {viewerAt !== null && <PhotoViewer photos={photos} start={viewerAt} onClose={closeViewer} />}
     </div>
   )
 }

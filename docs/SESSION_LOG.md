@@ -8675,3 +8675,51 @@ Ron chose to match the button: `PAUSED_LINE` is now "איסוף הפוסטים �
 part 2's point 1 above (marked resolved). No paid or external call; read-only git.
 
 **Verified:** `uv run pytest`: **2,494 passed** (13 min 11 s).
+
+## 2026-12-29 — Round 56: a photo viewer from the closed card (#542); round 55 found deployed
+
+Front end only. No paid or external call, no server access, no store, no API, Python, schema, field or filter change. Git
+read-only (the tree is left dirty).
+
+**Round 55's deploy (docs only, Ron's evidence, read by Ron on the server on 2026-12-29, read-only).** The running site,
+bot and scheduler images carry the commit label `b030179` (round 55); the containers have been up since 2026-12-11. The
+last 8 Facebook runs (2026-12-29, 13:00 to 17:40 UTC) all succeeded, scheduled, 16 to 35 rows each, each with an Apify run
+id, started 40 minutes apart. BACKLOG 19 is closed and round 55's line corrected; `CLAUDE.md`'s "Now" paragraph says
+Facebook collection works again and round 55 is deployed. Not written, because not checked: when the collection
+recovered, and whether the "derived 333" log line was seen.
+
+**Built (#542).** `frontend/src/viewer.ts` (pure: scroll offset to index, the neighbours that load, the arrow keys right to
+left, the keys that scroll the page, the Tab wrap, and the viewer's one history entry), `components/PhotoViewer.tsx` (the
+dialog, in a portal on the body), `styles/viewer.css`, and `Carousel.tsx` (the card's track opens it: click, Enter,
+Space; `role="button"`; the focus returns to the track on close). `viewer.test.ts`: 7 tests.
+
+**Verified.** `npm test`: 111 passed. `npm run build`: clean. In real Chromium (Playwright from a scratch folder, no
+project dependency) over `serve --copy` on port 8011, as a guest, at 390x844 (touch), 834x1194 (touch, an 11" iPad's
+size), 1440x900 and 2560x1440: open from the photo (the address and the scroll position unchanged, one history entry
+added), page (keys, arrows, scroll on the phone), the count "1/5" to "2/5", the arrows absent on the phone and present
+elsewhere, `object-fit: contain`, only the photo and its neighbours loaded (`11000`, `11100`), close by the X, by
+Escape, by a click on the dark and by the browser's Back (each: viewer gone, the same scroll position, the list still 48
+cards, the focus on the card's photos), and Back again after an X close went to `about:blank` (no entry left behind). A
+one-photo card: no arrows, no count. A video-only card: no viewer, its link intact. A portrait and a landscape photo shown
+whole at 390 and 1440 (screenshots looked at). A scroll of the card's own track does not open the viewer; a press on the
+card's body still opens the post. The only POST in the network log was the list's `/api/cards`.
+
+**Not checked.** Signed in: I have no password for the copy's users, so "no viewed request, the card unviewed after a
+reload, the post still marks viewed when opened" was **not** observed; by the code the viewer calls no endpoint
+(`PhotoViewer`, `Carousel` and `viewer.ts` import no `api`), and the post's own path is untouched. A real iPhone or any
+real phone (the swipe was a scripted scroll on an emulated touch page, not a finger; Back's gesture was `goBack()`); a
+screen reader; Safari and Firefox; a card with no photos at all (the copy has none; the code gives it no viewer, as before);
+a post whose card is removed while its viewer is open.
+
+**Decided by me.** The viewer's scroll-snap track reuses the carousel's index maths (shared in `viewer.ts`; the
+carousel's own `onScroll` now calls it). History: a push on open, `history.back()` on every close but Back, so no entry
+is left; `route.ts` is untouched (it ignores a push to the current path, and its popstate only re-reads an unchanged
+route). A card that unmounts while its viewer is open leaves the entry through the same call. The arrows at the ends are
+dimmed and `aria-disabled`, not removed, so the focus is not lost. The page behind is kept still by `touch-action`, a
+wheel handler and blocking the page-scrolling keys, not by locking the `html` element (no layout shift). The Tab is
+wrapped by hand (X, previous, next). A card's carousel is not moved to the photo the viewer ended on ("exactly as
+before"). The X is at the left, the count at the top centre; the overlay is 97% dark. The track's accessible name on a
+card with photos is "הגדלת התמונות במסך מלא".
+
+**Needs Ron.** The deploy (BACKLOG 20): the site's image only. A look on a real phone. The signed-in check above, if he
+wants it observed.

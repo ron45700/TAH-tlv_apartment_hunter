@@ -4734,6 +4734,31 @@ posts a group (`max_posts`, #78 W3), about $0.46 once, under the derived `maxIte
 `schedule.py` (`facebook_pause`, `PAUSED_LINE`), `telegram/health.py` (`run_now_failed:<run_id>`), `web/admin.py` and
 `Schedule.tsx` (`facebook_paused`), `jobs/scheduler.py`. *Approved by Ron, 2026-12-09.*
 
+### 542 — A photo viewer from the closed card; it marks nothing as viewed
+
+Pressing the photo on a closed card opens a viewer with the post's photos only, so they can be looked at without entering
+the post. **It does not mark the card as viewed** (no call to the viewed endpoint, no other write), and nothing else on
+the card changes. For everyone, guests included; Facebook and Yad2 cards alike; computer, tablet and phone.
+
+- **Opens** on a click, tap, or Enter or Space on the card's photos, at the photo the card's carousel shows. A swipe on
+  the card's carousel still only pages it. A press anywhere else on the card still opens the post and marks it viewed;
+  the card's arrows, "הסתר", the "i", the video link stay as they are; a card with no photos has no viewer (a video-only
+  card keeps its link).
+- **The viewer:** a dark full-screen dialog (Hebrew label), each photo whole (`contain`, never cropped), a "3/7" count;
+  with one photo no arrows and no count. Computer and tablet: previous and next arrows always visible (right to left: the
+  next photo to the left), keyboard arrows the same way, closed by the X, Escape or a click on the dark. Phone: a swipe
+  turns the photo, no arrows, a 44 px X. Only the photo shown and its neighbours load. The focus stays inside and returns
+  to the card's photos on close; `prefers-reduced-motion` turns the smooth scroll and the fade off.
+- **History:** opening pushes one entry at the same address, so the phone's Back (button or gesture) closes the viewer and
+  stays on the list at the same scroll position; closing by the X, Escape or the dark goes back through that entry, so none
+  is left behind. A card that leaves the list while its viewer is open does the same.
+- **Out of scope:** the opened post's and the admin's carousels, custom zoom, any change to the card's design. The viewer
+  is a component of its own (`PhotoViewer.tsx`, `viewer.ts`, `styles/viewer.css`), independent of the card's layout, so a
+  new card design (BACKLOG 17) keeps it.
+
+Front end only: no API, Python, schema, field or filter change. Amends `PHASE_3.md` 3.7 (c) row 1 ("click enlarges" was
+the other options' text) and `BASELINE.md` ("The closed card", "Viewed posts"). *Approved by Ron, round 56 (2026-12-29).*
+
 ---
 
 ## Corrections to recorded facts

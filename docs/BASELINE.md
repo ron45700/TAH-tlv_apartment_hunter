@@ -344,6 +344,10 @@ that are not green: the red "women only" icon, the important-missing badge ("no 
 location line. The opened post shows every chip in its colour (green, orange, grey, plain). Every item and where it sits:
 `PHASE_3.md` 3.7 (c).
 
+**The photo viewer** (#542, 2026-12-29): pressing the photo on a closed card opens a full-screen viewer with the post's
+photos only, whole and uncropped; it works for guests and on a phone, and it does not mark the card as viewed. Pressing
+anywhere else on the card opens the post.
+
 **A viewed card** (#467, 2026-10-18) looks faded and stays clickable: the photo faded most, the plain text in a muted ink
 that keeps its contrast, a red or green value in its colour, the glow's ring without its halo, and the word "נצפה". A
 hidden card that is shown (§8, #465) is faded the same way, tagged "מוסתרת", and has "בטל הסתרה". "הסתר" and "בטל הסתרה"
@@ -456,7 +460,7 @@ at that moment. A guest's bar starts empty and is never saved (§10).
 **Viewed posts** (`DECISIONS.md` #62): each user sees which posts they have already viewed. All
 unviewed posts come first, then the viewed ones; within each of the two, the order above. "Viewed"
 belongs to the user and is never written on the post. It survives a repost, since a repost updates
-the existing card, and goes when the post is deleted. Opening the card marks it viewed; scrolling past does not. An
+the existing card, and goes when the post is deleted. Opening the card marks it viewed; scrolling past does not, and neither does the photo viewer (#542). An
 open card has "mark as not viewed". A card stays viewed when a further publication is grouped into it by the Gate D
 key (#253). **A viewed card moves below the unviewed ones when its post is closed** (#467, 2026-10-18; until then only at
 the next load of the list).

@@ -7,7 +7,7 @@ is approved*. `SESSION_LOG.md` records *what happened*. None of them tracks whet
 actually reached the code, which is how decisions #37 and #38 were approved on 2026-09-14 and were
 still unimplemented on 2026-10-02.
 
-**Last updated:** 2026-12-09 (round 55)
+**Last updated:** 2026-12-29 (round 56)
 
 ## Rules
 
@@ -124,7 +124,8 @@ run failed after Apify charged it, 72 runs, $16.70, the plan used up. Built: `ma
 primary event's price, never failing a charged run (#538); Facebook's scheduled runs pause after 3 failed runs in a row
 that reached Apify, one alert, "run now" resumes (#539); the first run after the fix left as is (#540); then, on the
 report, the pause held until a Facebook run succeeds, one alert per failed "run now", and Ron's line on the schedule
-page and in the alert (#541). The deploy is Ron's, before the Apify cycle resets on 2026-12-24 (item 19).**
+page and in the alert (#541). Deployed by Ron: the running images carry b030179, up since 2026-12-11 (item 19 closed in round 56).**
+**Round 56 (2026-12-29): a photo viewer from the closed card (#542), front end only: built and checked in a real browser over `serve --copy` (item 20).**
 
 | # | Item | Source | Needs |
 |---|---|---|---|
@@ -138,8 +139,8 @@ page and in the alert (#541). The deploy is Ron's, before the Apify cycle resets
 | 14 | **Ron checks v6 streets on real alerts** (#484): instructions version 6 copies a street with its house number; no regression run was made for it (Ron's decision). On the next real alerts, a multi-area post whose text gives a number should show "- רחוב: <street> <number>" with no " (מיקום מדויק לא ודאי)". A number written apart from the name is kept with it, and a number not in the text is dropped with the name kept (#486, amending #162); watch the classify log's dropped-names line for streets still dropped. Stored posts keep their version-5 streets (no reclassify) | `DECISIONS.md` #484, #486 | Ron, on the next alerts |
 | 15 | **Yad2 (phase 6, `docs/PHASE_6.md`)**: decisions #489–#535; every build step built and **DEPLOYED 2026-10-25** (§6.17), Yad2 turned on from the schedule page; the bootstrap and two runs clean, no block; `ASSUMPTIONS.md` Y1 and Y3 VERIFIED. **DoD 1 and 2 are RUNNING, not done:** two days unattended at its rhythm, and Ron's reading of real Yad2 cards and alerts (#511). Not yet seen: a block (DoD 3), a bump, a Yad2 alert, the 06:00 run's length (#526). Open beside it: item 17 | `DECISIONS.md` #60, #489–#535 | Ron: the two days; his reading of the cards |
 | 16 | **A separate later round (not round 42): "Ron" becomes "the owner" across `docs/`.** Mechanical, the content unchanged; a quote of Ron's becomes "the owner's words". `README.md` already names neither (round 42: "user" and "admin" only) | Ron, round 42 | A round of its own, when Ron schedules it |
-| 17 | **The card's look and field order ride with the design rounds (52, 53).** Round 53's three free directions (`SESSION_LOG.md`, round 53) supersede round 52's A and B, which stay for comparison. Each layout departure from #303–#315, #332–#343 and #350 is listed in round 53's entry; choosing one reopens those decisions as one approval. Nothing in `frontend/` changed | Ron, 2026-10-25/26 | Ron: a direction (C, D, E or a mix); then a plan round for the build (the departures recorded as decisions, the fonts as `@fontsource` packages) |
-| 19 | **Deploy round 55 (#538–#541) before 2026-12-24**, when the Apify cycle resets: the images and a restart of the `scheduler`, the `bot` and the `site` (the schedule page's pause line); no store write, no backup needed. Until the reset, Facebook runs keep failing on their start (free; no pause: they never reach Apify, #539); the bot's restart sends the standing 3-failed-runs alert once more. After the reset, the first run asks back to 2026-11-26, about $0.46 once (#540); watch its log for "derived 333 from the charge cap". Then watch the next real alerts and digest | `DECISIONS.md` #538–#541; `SESSION_LOG.md` round 55 | Ron: the deploy, then the first run's log |
+| 17 | **The card's look and field order ride with the design rounds (52, 53).** Round 53's three free directions (`SESSION_LOG.md`, round 53) supersede round 52's A and B, which stay for comparison. Each layout departure from #303–#315, #332–#343 and #350 is listed in round 53's entry; choosing one reopens those decisions as one approval. Nothing in `frontend/` changed | Ron, 2026-10-25/26 | Ron: a direction (C, D, E or a mix); then a plan round for the build (the departures recorded as decisions, the fonts as `@fontsource` packages). **Any new card design keeps the photo viewer (#542: `PhotoViewer.tsx`, `viewer.ts`, `styles/viewer.css`): the card's photo must still open it, and it must not mark the card viewed** |
+| 20 | **Deploy round 56 (#542, the photo viewer):** the site's image only (rebuild and restart `site`); no store write, no backup. Then, on a real phone, open a card's photo, swipe, and press Back: it should close the viewer and stay on the list | `DECISIONS.md` #542; `SESSION_LOG.md` round 56 | Ron: the deploy |
 
 ### For phase 3 (`DECISIONS.md` #214, #225)
 
