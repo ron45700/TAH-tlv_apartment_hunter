@@ -87,13 +87,15 @@ export const api = {
   password: (current: string, next: string) =>
     call<{ user: SessionUser }>('POST', '/api/password', { current, new: next }),
   profile: () => call<SavedProfile>('GET', '/api/profile'),
-  /** The preferences page's save: the only place preferences are saved (#335). */
+  /** The profile page's saves: the only place preferences are saved (#335). */
   saveProfile: (bar: Bar) => call<SavedProfile>('PUT', '/api/profile', bar),
-  // Phase 4: linking Telegram from the preferences page (#453).
+  // Phase 4: linking Telegram from the profile page (#453).
   telegram: () => call<TelegramState>('GET', '/api/telegram'),
   /** A one-time code, shown once: the deep link to the bot, and the code to type. */
   telegramLink: () => call<TelegramCode>('POST', '/api/telegram/link', {}),
   telegramUnlink: () => call<TelegramState>('DELETE', '/api/telegram', {}),
+  /** The post alerts on, or muted with the link kept (#571); 409 "not_linked" with no link. */
+  telegramAlerts: (on: boolean) => call<TelegramState>('PUT', '/api/telegram/alerts', { on }),
   // Build step 6 (3.7 (i)): a post no longer in a current card answers 409, refusal "gone".
   /** Opening a post marks its card viewed (#253). */
   markViewed: (id: string) => call<{ viewed: true }>('POST', `/api/viewed/${encodeURIComponent(id)}`, {}),

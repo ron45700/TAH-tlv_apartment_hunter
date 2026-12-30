@@ -143,9 +143,9 @@
   line-height: 1.1;
 }
 
-/* on a phone's width the two short names take two lines, exactly as wide as they need */
+/* on a phone's width each name takes two lines, its switch exactly as wide as they are: equal gaps (#562) */
 @media (max-width: 459.98px) {
-  .bartypes .switch:nth-child(n + 2) {
+  .bartypes .switch {
     flex: none;
     width: min-content;
   }
@@ -161,7 +161,7 @@
   height: 13px;
 }
 
-.bartypes .switch input:checked + .track .knob {
+.bartypes label.switch.is-on .track .knob {
   inset-inline-start: 16px;
 }
 

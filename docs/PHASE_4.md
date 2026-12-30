@@ -152,7 +152,8 @@ Each with options and a recommendation; nothing below is decided.
   (as keys and sessions, `accounts/tokens.py`), single use, valid for 15 minutes; it can also be typed to the bot by hand.
   On the user: `telegram_chat_id` (integer, or none) and `telegram_linked_at` (UTC); a `TelegramLinkCode` record: the
   code's hash, `user_id`, `created_at`, `used_at`. One chat per user and one user per chat; unlinking from the preferences
-  page (and `/stop` to the bot).
+  page (and `/stop` to the bot). *Amended by #571 (round 60, 2026-12-30): a third field, `telegram_alerts_since`, `User` version
+  3; the page is the profile page (#564), and unlinking there asks first (#568).*
 - **B. The code typed by hand only** (no deep link): one more step for the user.
 - **Recommended: A.** The bot answers nothing to a chat that is not linked, except a `/start <code>`; failed codes are
   delayed as failed sign-ins are (#264).
@@ -187,7 +188,8 @@ issued.
 
 **10. A new user is alerted only on posts after "signing up" (`BASELINE.md` §9), or after linking?**
 - **A. After linking:** a post alerts a user only if it was first stored after their `telegram_linked_at`; a user who links
-  a month after signing up gets no backlog.
+  a month after signing up gets no backlog. *Amended by #571 (round 60): after `telegram_alerts_since`, which linking sets to
+  the linking time and muting clears.*
 - **B. After signing up, as written:** on linking, posts since the sign-up that match would alert at once (#358's count
   message already reports them).
 - **Recommended: A**, with `BASELINE.md` §9's sentence amended.
@@ -234,10 +236,10 @@ made there.
 
 | Piece | Where | What it does |
 |---|---|---|
-| Gate F's records (#453) | `contracts/user.py` (version 2), `contracts/sent_alert.py`, `contracts/telegram_link_code.py`; `userdata/` (`add_link_code`, `link_telegram`, `find_user_by_chat`, `add_sent_alert`, `sent_listing_ids`) | Their own tables and layout row, `userdata.telegram` 1, created when absent (as `store.listings`): **no migration command**; a stored version-1 `User` reads as version 2 |
+| Gate F's records (#453) | `contracts/user.py` (version 2), `contracts/sent_alert.py`, `contracts/telegram_link_code.py`; `userdata/` (`add_link_code`, `link_telegram`, `find_user_by_chat`, `add_sent_alert`, `sent_listing_ids`) | Their own tables and layout row, `userdata.telegram` 1, created when absent (as `store.listings`): **no migration command**; a stored version-1 `User` reads as version 2. *Version 3 from round 60 (#571)* |
 | The Telegram client (point 1) | `telegram/client.py` | `urllib`, JSON or multipart; a 429 waited out by `retry_after` (at most 3 times, 120 s each); the token only in the address, never in an error, a repr or a log line; no address logged; the transport's errors replaced (`from None`) |
-| Linking (point 5) | `accounts/linking.py`; the site's `GET`/`DELETE /api/telegram`, `POST /api/telegram/link`; `frontend/src/components/TelegramLink.tsx` on the preferences page | The code (32 characters, 192 bits) shown once, its hash stored; 15 minutes; `/start <code>` or the code typed; one chat per user and per chat; 5 failures, then 30 s (#264); `/stop` and the page unlink |
-| The alert rules (points 3, 10; §9; #360) | `policy/alert.py` (pure), `telegram/alerts.py` | §9 on the card's shown post: shown by an enabled option, its kind written, an explicit price, at least one area; the shown post first stored after `telegram_linked_at` (so a tied or reposted post, and a bootstrap's, never alerts); no `SentAlert` on any post of the card; classified within the last 24 hours; publication order, one second between two sends to a chat |
+| Linking (point 5) | `accounts/linking.py`; the site's `GET`/`DELETE /api/telegram`, `POST /api/telegram/link`; `frontend/src/components/TelegramLink.tsx` on the preferences page | The code (32 characters, 192 bits) shown once, its hash stored; 15 minutes; `/start <code>` or the code typed; one chat per user and per chat; 5 failures, then 30 s (#264); `/stop` and the page unlink. *Round 60 (#571): `PUT /api/telegram/alerts` mutes and unmutes (`linking.set_alerts`)* |
+| The alert rules (points 3, 10; §9; #360) | `policy/alert.py` (pure), `telegram/alerts.py` | §9 on the card's shown post: shown by an enabled option, its kind written, an explicit price, at least one area; the shown post first stored after `telegram_linked_at` (*from round 60 `telegram_alerts_since`, the user read again before each send, #571*) (so a tied or reposted post, and a bootstrap's, never alerts); no `SentAlert` on any post of the card; classified within the last 24 hours; publication order, one second between two sends to a chat |
 | The message (§4.2, point 13) | `notify/alert.py`, `notify/telegram.py` (the `notify/` seam; the stub gone) | The lines of #363, HTML-escaped, checked against 1,024 (a photo) or 4,096; the first stored photo by upload, else a text message; a photo Telegram refuses is sent again as text; buttons: the site's post page, Facebook, WhatsApp (a mobile only), report |
 | The report flow (point 11) | `telegram/callbacks.py`, `telegram/bot.py` | "דיווח" → "המודעה משקרת" / "סיווג שגוי"; "lied" asks to confirm, then flags every member by `web/writes.flag_card`; "wrong classification": the 22 fields as toggles, "שליחה", then a note (one message, at most 500) or "דילוג", written by `web/writes.report_post` on the shown post; every callback answered; the reference (16 hex) resolved against the current cards |
 | The bot service (point 2) | `telegram/bot.py`, `jobs/bot.py`; `compose.yaml` (laptop, profile `bot`), homelab's `bot` | Long polling (25 s); the alert pass between two polls when the store generation moved; private chats only; `setMyCommands` (`/site`, `/stop`) at start; refuses another bot's token or a webhook |

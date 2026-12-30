@@ -299,19 +299,20 @@
   padding: 12px 14px 10px;
 }
 
+/* Nothing in this row is cut and its height is fixed (#562): a kind too long to stand beside the tags
+   takes two tight lines, into the free pixels above the row and over the price */
 .kindrow {
   height: 22px;
   display: flex;
   align-items: center;
-  overflow: hidden;
+  gap: 6px;
   white-space: nowrap;
 }
 
-/* The source (#500, #533): the row's last pill, at its far end; outlined, not filled, so it never
+/* The source (#500, #533): the last tag, at the row's far end; outlined, not filled, so it never
    reads as "seen" */
 .src {
   flex: none;
-  margin-inline-start: auto;
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -320,11 +321,23 @@
   font-weight: 600;
 }
 
-.seen + .src {
-  margin-inline-start: 6px;
+.tags {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.kindrow .tags > * {
+  padding-inline: 6px;
 }
 
 .kind {
+  min-width: 0;
+  line-height: 14px;
+  white-space: normal;
+  text-wrap: balance;
   font-size: 0.8rem;
   font-weight: 600;
   color: #24508f;
@@ -334,7 +347,12 @@
   color: var(--amber-ink);
   background: var(--amber-bg);
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: 14px;
+}
+
+.kindrow:has(.hidden-tag + .seen) .kind-unclear {
+  padding-inline: 6px;
+  font-size: 0.72rem;
 }
 
 .pricerow {
@@ -682,9 +700,39 @@
     letter-spacing: -0.01em;
   }
 
+  /* Tags that do not fit beside the kind wrap, together, to the free line under the location (#562): the
+     row lies over the three rows beside the photo, and its gap jumps over the price and the place
+     (22 + 78 + 18 = 118), so nothing is cut and the card keeps its height */
   .kindrow {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1 / span 3;
+    height: 118px;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 78px 6px;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  /* the first line is 22 px whatever stands in it; two lines of the kind reach 4 px over it */
+  .kindrow::before {
+    content: '';
+    height: 22px;
+    margin-inline-end: -6px;
+  }
+
+  .kindrow .kind {
+    margin-block: -4px;
+    max-width: 100%;
+  }
+
+  .kindrow .kind-unclear {
+    font-size: 0.72rem;
+  }
+
+  .kindrow .tags {
+    height: 18px;
+    line-height: 1.3;
   }
 
   .pricerow {

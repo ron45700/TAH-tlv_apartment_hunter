@@ -161,9 +161,15 @@ export function withOption(bar: Bar, name: OptionName, change: Partial<SearchOpt
   return { ...bar, [name]: { ...bar[name], ...change } }
 }
 
+/** "לנשים בלבד" is one switch for both kinds on the profile page (#565). */
+export function withWomenHidden(bar: Bar, hide_women_only: boolean): Bar {
+  return withOption(withOption(bar, 'room', { hide_women_only }), 'whole_apartment', { hide_women_only })
+}
+
 /** "Copy from the other option" (#272, #317): every value but on/off; never the sqm range into the
  *  room option, and the whole apartment's own sqm range is kept; the sublet switch is the profile's
- *  and is not copied. */
+ *  and is not copied. Nor is "women only": it is no longer in the kinds' tabs, and two stored values
+ *  that differ stay until its own switch is pressed (#565). */
 export function copyFromOther(bar: Bar, into: OptionName): Bar {
   const from = bar[other(into)]
   const target = bar[into]
@@ -171,6 +177,7 @@ export function copyFromOther(bar: Bar, into: OptionName): Bar {
     ...from,
     areas: [...from.areas],
     enabled: target.enabled,
+    hide_women_only: target.hide_women_only,
     size_sqm: into === 'room' ? null : target.size_sqm,
   })
 }

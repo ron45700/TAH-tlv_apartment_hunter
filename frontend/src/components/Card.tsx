@@ -102,10 +102,13 @@ export function Card({ card, now, onOpen, actions, faded = true }: Props) {
       <div className="body">
         <div className="kindrow">
           <span className={line.unclear ? 'kind kind-unclear' : 'kind'}>{line.text}</span>
-          {card.hidden && <span className="seen hidden-tag">מוסתרת</span>}
-          {card.viewed && <span className="seen">נצפה</span>}
-          {/* The source (#500, #533): last in the row, so at its far end */}
-          <span className={`src src-${card.source}`}>{SOURCE_WORDS[card.source]}</span>
+          {/* The tags, the source last (#500, #533): at the row's far end, or, when they do not fit
+              beside the kind, together in a free place of the card (#562) */}
+          <span className="tags">
+            {card.hidden && <span className="seen hidden-tag">מוסתרת</span>}
+            {card.viewed && <span className="seen">נצפה</span>}
+            <span className={`src src-${card.source}`}>{SOURCE_WORDS[card.source]}</span>
+          </span>
         </div>
         <div className="pricerow">
           {price === null ? (

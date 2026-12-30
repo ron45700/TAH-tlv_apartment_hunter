@@ -8952,3 +8952,53 @@ the cards start a few px lower or higher.
 before this round.
 
 **Needs Ron.** The deploy (BACKLOG 24): the site's image only. Then the look on the iPhone listed there.
+
+## 2026-12-30 — Round 60: phone polish, part 3 of 3 (#561–#571): the account button, the profile page, muting; round 59 found deployed
+
+Ron deployed round 59 and checked it on his iPhone and computer: it works, with two corrections (#561, #562).
+
+**Built.**
+- *Part A:* the switch's one motion (`switchMotion.ts`); equal gaps in the strip; the kind row (`.tags` in `Card.tsx`, `card.css`).
+- *Part B:* the account button (`Header.tsx`), `screens/Profile.tsx` in place of `Preferences.tsx`, `profileSaver.ts` (one queue
+  for the draft's save and "women only"), `ConfirmWindow`, `useInstant.ts`, `styles/profile.css`.
+- *Part C:* `User` version 3 (`contracts/user.py`), `linking.set_alerts`, `link_telegram`, the alert pass's read before each
+  send, `PUT /api/telegram/alerts`, the bot's words while muted.
+
+**Verified.**
+- `uv run pytest`: 2,546 passed (89 files). Ruff check and format: clean. `npm test`: 167 passed. `npm run build`: clean. The
+  image's build step (`frontend/` copied alone, `npm ci`, `npm run build`): passes. **The image itself was not built.**
+- *Real Chromium (headless) over `serve --copy`, as a guest, three throwaway users and the copied admin on the scratch copy, at
+  360x740, 390x844 and 834x1194 (touch) and 1440x900:*
+  - The switch: 370 ms and 280 ms, one way, never taller than round, no jump on a second press mid-way; still under reduced
+    motion. The strip's gaps: 16.7 / 16.7 px at 360, 17.7 / 17.7 at 390, 37.7 / 37.7 at 430.
+  - The kind row, with 48 made-up combinations of kind, sublet, hidden, viewed and source at eight widths: nothing cut and
+    nothing overlapping from 360 px up, the card's height the same for all.
+  - The account button, its menu by role, keyboard, Escape and a press outside, 44 px to touch, a 32-character name; the tabs,
+    by arrows too; the summary as saved with the unsaved line; "women only" at once beside an unsaved draft, with differing
+    values and with a failed save; the save's states; every leaving question, Back and a reload; mute, unmute, unlinking and
+    being unlinked meanwhile; signing out from the menu and the page; the forced password screen; a guest.
+- *Found and fixed there:* the switch's knob started at its end and only stretched there (the browser flips `:checked` before the press is
+  read: the knob's place now follows a class); a long "סוג לא ברור · מוצג כ…" pushed the tags out of the card; the chevron
+  had 40 px to touch.
+
+**Not checked.** A real iPhone (Safari: the switch's and pill's feel, the save's foot with the keyboard and the address bar). The
+real bot (a mute against a real alert, the bot's words in Telegram; tests use a fake). A screen reader, Firefox. At 320 px, three
+tags at once (hidden, viewed, source) are still cut.
+
+**Differences from the preview.** The site's header stays above the page's title row. The save's foot also holds the live count and
+"יש שינויים שלא נשמרו". A kind's tab shows the fields themselves, not a summary row per field. The switch is 38x22, not 44x26.
+The summary has a sublets row and the values in full. Short explaining lines under Telegram, the copy and the levels. Our red and
+our outlined "ביטול" in the windows.
+
+**Decided by me.**
+- Linking the same chat again while muted turns the alerts on from that moment. Muting with no link is refused (409) and the page
+  shows "not linked". The bot's replies say when alerts are muted.
+- An alert already being sent when the user mutes (waiting out Telegram's 429) is not recalled.
+- "Women only" reads the profile fresh from the server before it writes; the copy between kinds leaves it out (#565).
+- Saves run one after another; a change made during a save stays unsaved. The sign-out question says when changes would be lost.
+- The windows open with the focus on "ביטול"; on a phone they rise from the bottom.
+- The kind row: tags are 4 px closer and a little narrower at every size; a kind's text may take two tight lines.
+- The admin's line under a muted switch says the digest and failure alerts go on.
+
+**Next:** Ron: the deploy (BACKLOG 25), a backup first and every service together. `README.md`'s screenshot and words
+"The preferences page" show the old page: a new screenshot from the demo store whenever he wants it.

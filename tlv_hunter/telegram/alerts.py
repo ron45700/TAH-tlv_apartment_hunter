@@ -5,10 +5,11 @@ for each.
 
 A card alerts a linked user when all of these hold:
 - **Its shown post is new for the user:** first stored (`RawPost.fetched_at`, kept by every later
-  upsert) after the user's `telegram_linked_at` (point 10). The shown post is the card's earliest
-  publication (#297), so a post the Gate D key ties to an earlier one never alerts, and neither
-  does a repost (dedup A's duplicates are inside the card); a bootstrap run's posts are stored
-  before anyone is linked (`BASELINE.md` §4, #357).
+  upsert) after the user's `telegram_alerts_since` (#571; point 10): the linking time, or when
+  they turned the alerts on again after muting them; none while muted. The shown post is the card's
+  earliest publication (#297), so a post the Gate D key ties to an earlier one never alerts, and
+  neither does a repost (dedup A's duplicates are inside the card); a bootstrap run's posts are
+  stored before anyone is linked (`BASELINE.md` §4, #357).
 - **Nothing of the card was alerted to the user:** no `SentAlert` on any of its posts (#453 point 4:
   a card whose members include an alerted post does not alert again).
 - **Its shown post was published within 24 hours of the pass** (`policy.alert.PUBLISHED_WINDOW`,
@@ -26,7 +27,8 @@ a bump brings back from archive was published 25 days or more before (#524), so 
 above holds it back.
 
 Sent in publication order, at most one message a second per chat (point 6). A send that fails
-leaves no record: the next pass tries again. Disabled users get nothing.
+leaves no record: the next pass tries again. Disabled users get nothing. The user is read
+again before every send, so muting, unlinking or disabling stops a pass already running (#571).
 """
 
 import logging
@@ -59,6 +61,12 @@ def is_linked(user: User) -> bool:
     return user.telegram_chat_id is not None and user.disabled_at is None
 
 
+def alerts_since(user: User) -> datetime | None:
+    """Posts first stored after it alert the user; `None`: none does (muted, not linked,
+    disabled)."""
+    return user.telegram_alerts_since if is_linked(user) else None
+
+
 def yad2_bootstrap_end(runs: Iterable[RunRecord]) -> datetime | None:
     """When the first succeeded Yad2 run ended (#525): its posts are the bootstrap's."""
     succeeded = [
@@ -81,13 +89,13 @@ def due_alerts(
 ) -> list[tuple[Card, Evaluation]]:
     """The cards to alert this user now, in publication order. Pure. `yad2_end`: the end of the
     first succeeded Yad2 run (`None`: none yet, so no Yad2 post alerts)."""
-    linked_at = user.telegram_linked_at
-    if not is_linked(user) or linked_at is None:
+    since = alerts_since(user)
+    if since is None:
         return []
     due = []
     for card in cards:
         shown = card.shown
-        if shown.post.fetched_at <= linked_at:
+        if shown.post.fetched_at <= since:
             continue
         if shown.post.source == YAD2_SOURCE and (
             yad2_end is None or shown.post.fetched_at <= yad2_end
@@ -143,7 +151,7 @@ class AlertPass:
         if self._yad2_end is None:  # once found it never changes
             self._yad2_end = yad2_bootstrap_end(self._runs())
         for user in self._userdata.list_users():
-            if not is_linked(user) or should_stop():
+            if alerts_since(user) is None or should_stop():
                 continue
             profile = self._userdata.get_profile(user.user_id)
             if profile is None:
@@ -159,7 +167,13 @@ class AlertPass:
             for card, evaluation in due:
                 if should_stop():
                     break
-                if not self._send(user, profile, card, evaluation):
+                fresh = self._userdata.get_user(user.user_id)
+                since = None if fresh is None else alerts_since(fresh)
+                if fresh is None or since is None:
+                    break  # muted, unlinked or disabled since the pass began
+                if card.shown.post.fetched_at <= since:
+                    continue  # muted and turned on again, or linked anew, meanwhile
+                if not self._send(fresh, profile, card, evaluation):
                     failed.append(user.user_id)
                     break
                 sent += 1

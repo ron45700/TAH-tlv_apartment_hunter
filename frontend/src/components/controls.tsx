@@ -39,14 +39,14 @@ export function Switch({
     const box = track.current
     const dot = knob.current
     if (!from || !box || !dot || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const frames = knobFrames(from, dot.offsetLeft, dot.offsetWidth, box.offsetWidth)
+    const frames = knobFrames(from, dot.offsetLeft)
     playing.current = [
       dot.animate(
         frames.map(({ x, scaleX, scaleY, ...frame }) => ({
           ...frame,
           transform: `translateX(${x}px) scale(${scaleX}, ${scaleY})`,
         })),
-        { duration: KNOB_MS },
+        { duration: KNOB_MS, easing: 'linear' },
       ),
       box.animate(
         { backgroundColor: [from.colour, getComputedStyle(box).backgroundColor] },
@@ -69,7 +69,7 @@ export function Switch({
   }
 
   return (
-    <label className={`switch${disabled ? ' is-disabled' : ''}`}>
+    <label className={`switch${checked ? ' is-on' : ''}${disabled ? ' is-disabled' : ''}`}>
       <input
         name={name}
         type="checkbox"

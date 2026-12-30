@@ -163,10 +163,12 @@ export interface SessionUser {
   must_change_password: boolean
 }
 
-/** GET /api/telegram (#453): whether the account is linked, and since when (ISO, UTC). */
+/** GET /api/telegram (#453): whether the account is linked, since when (ISO, UTC), and whether the
+ *  post alerts are on (#571). */
 export interface TelegramState {
   linked: boolean
   linked_at: string | null
+  alerts_on: boolean
 }
 
 /** POST /api/telegram/link: a one-time code, shown once (#453). */

@@ -2,7 +2,7 @@
 // address, so the browser's back closes it), the screens of build step 5: /sign-in, /sign-up,
 // /password and /preferences, and the admin's pages under /admin (3.8).
 //
-// A screen with unsaved changes (the preferences page) sets a guard: a link inside the site, the
+// A screen with unsaved changes (the profile page, at /preferences) sets a guard: a link inside the site, the
 // browser's back and forward, a reload and closing the tab all ask first (3.7 (e)(iii)).
 import { useEffect, useState } from 'react'
 
@@ -78,10 +78,15 @@ export function setLeaveGuard(fn: (() => boolean) | null): void {
   guard = fn
 }
 
+/** Whether leaving now would lose something. */
+export function hasUnsaved(): boolean {
+  return guard !== null && guard()
+}
+
 export const LEAVE_QUESTION = 'יש שינויים שלא נשמרו. לצאת בלי לשמור?'
 
 function mayLeave(): boolean {
-  return !guard || !guard() || window.confirm(LEAVE_QUESTION)
+  return !hasUnsaved() || window.confirm(LEAVE_QUESTION)
 }
 
 function changed(): void {
@@ -100,7 +105,7 @@ export function navigate(path: string, { replace = false }: { replace?: boolean 
 
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => {
-    if (guard && guard() && !window.confirm(LEAVE_QUESTION)) {
+    if (hasUnsaved() && !window.confirm(LEAVE_QUESTION)) {
       history.pushState(null, '', shownPath) // stay: the address back to the screen shown
       return
     }
@@ -108,7 +113,7 @@ if (typeof window !== 'undefined') {
     changed()
   })
   window.addEventListener('beforeunload', (event) => {
-    if (guard && guard()) event.preventDefault()
+    if (hasUnsaved()) event.preventDefault()
   })
 }
 

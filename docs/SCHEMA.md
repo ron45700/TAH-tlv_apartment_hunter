@@ -5,7 +5,9 @@
 Nothing here is written without Ron's explicit approval. Nothing outside this file redefines it —
 code, prompts, and other documents reference it, never restate it.
 
-**Last updated:** 2026-10-24 (round 43) — **Yad2, approved by Ron (`DECISIONS.md` #496, #501–#511; `PHASE_6.md` §6.2,
+**Last updated:** 2026-12-30 (round 60) — **one field, approved by Ron (`DECISIONS.md` #571):** `telegram_alerts_since`
+on `User` (schema version 3; a stored version-1 or version-2 user reads as 3): Gate F. Nothing else changed.
+Before that, 2026-10-24 (round 43) — **Yad2, approved by Ron (`DECISIONS.md` #496, #501–#511; `PHASE_6.md` §6.2,
 §6.3, §6.7):** Gate A's third `source` `"yad2"` and Yad2's table (`RawPost.schema_version` stays 1); Gate B's
 `field_sources`, `Listing` version 2 (a stored version-1 `Listing` reads as 2 with `{}`), and the Yad2 mapping with the
 22 kinds; Gate E's three Yad2 rules (`not_listing` by kind before the model; no `no_text`, no `no_images` rejection);
@@ -851,7 +853,7 @@ One record per account, keyed by `user_id`. Never deleted (#265).
 | `disabled_at` | `datetime` UTC / `None` | #265. Set by the admin to disable the user; `None` when enabled. A disabled user cannot sign in, and disabling ends their sessions; profile, viewed records and reports are kept; enabling sets it back to `None`. The admin cannot be disabled (R8) |
 | `failed_sign_ins` | `int` | #264, R1. Consecutive failed sign-ins for this username; 0 after a success or a reset |
 | `last_failed_sign_in_at` | `datetime` UTC / `None` | #264, R1. The time of the last failure; `None` when `failed_sign_ins` is 0 |
-| `telegram_chat_id`, `telegram_linked_at` | | Gate F (#453): the link to Telegram, below; `User` is at version 2 |
+| `telegram_chat_id`, `telegram_linked_at`, `telegram_alerts_since` | | Gate F (#453, #571): the link to Telegram and its alerts, below; `User` is at version 3 |
 
 **The delay after failed sign-ins (#264, R1).** From the 5th consecutive failure on, an attempt made
 less than 30 seconds after the last failure is refused without checking the password, and says when to try again. A
@@ -1068,6 +1070,7 @@ Every record, field and type above, in one table. The rules are in each record's
 | | `last_failed_sign_in_at` | `datetime` UTC / `None` |
 | | `telegram_chat_id` | `int` / `None` (Gate F) |
 | | `telegram_linked_at` | `datetime` UTC / `None` (Gate F) |
+| | `telegram_alerts_since` | `datetime` UTC / `None` (Gate F, #571) |
 | `SignupKey` | `schema_version` | `int` |
 | | `key_id` | `str` |
 | | `key_hash` | `str` |
@@ -1147,25 +1150,28 @@ Every record, field and type above, in one table. The rules are in each record's
 # GATE F — Telegram: the link and the sent alerts
 
 **Approved:** 2026-10-18 (`DECISIONS.md` #453; the content, `PHASE_4.md` points 4 and 5, #452)
-**Schema version:** 1 on `SentAlert` and `TelegramLinkCode`; `User` is at version 2 (its two fields below)
+**Schema version:** 1 on `SentAlert` and `TelegramLinkCode`; `User` is at version 3 (its three fields below; the third approved 2026-12-30, #571)
 
 The same rules as Gate C's records: per user, never on the post (invariant 12); datetimes tz-aware UTC; stored by
 `UserDataStore` (`userdata/`), in its own tables with their own layout row (`userdata.telegram`, version 1); a secret
 stored as its SHA-256 only. *Replaces the Phase 0 stubs (`ListingStub`, `DecisionStub`), kept for `notify/` until
 this phase and removed with it.*
 
-## On `User` (version 2)
+## On `User` (version 3)
 
 | Field | Type | Rule |
 |---|---|---|
 | `telegram_chat_id` | `int` / `None` | The linked Telegram chat; `None` when not linked. One chat per user and one user per chat. Sent only to `api.telegram.org` (invariant 15 as amended, #452 point 8) |
-| `telegram_linked_at` | `datetime` UTC / `None` | When the chat was linked; set together with `telegram_chat_id`. **A user is alerted only on posts first stored after it** (#452 point 10). Linking the same chat again keeps it |
+| `telegram_linked_at` | `datetime` UTC / `None` | When the chat was linked; set together with `telegram_chat_id`. Linking the same chat again keeps it. *Until version 3 it also decided the alerts (#452 point 10)* |
+| `telegram_alerts_since` | `datetime` UTC / `None` | #571. **A user is alerted only on posts first stored after it**; `None`: no post alerts (muted, or not linked). Linking sets it to the linking time; muting sets `None` and keeps the link; unmuting sets the present time; unlinking clears it; asking for the state already in force changes nothing. Always `None` with no link, and never earlier than `telegram_linked_at`. The admin's digest and failure alerts do not read it |
 
-A stored version-1 `User` reads as version 2 with both `None` (read-time only, as `Profile`, #317).
+A stored version-1 `User` reads as version 3 with all three `None`; a stored version-2 `User` reads with
+`telegram_alerts_since` equal to its `telegram_linked_at` (read-time only, as `Profile`, #317: no bulk rewrite; the row is
+written as version 3 at the user's next change). **An older image cannot read a row written as version 3.**
 
 ## `TelegramLinkCode`
 
-The one-time code the site shows on the preferences page, in a deep link `https://t.me/tlv_apartment_hunter_bot?start=<code>`
+The one-time code the site shows on the profile page, in a deep link `https://t.me/tlv_apartment_hunter_bot?start=<code>`
 (32 characters of `A-Za-z0-9_-`, 192 random bits). Keyed by `code_hash`. Never deleted.
 
 | Field | Type | Rule |

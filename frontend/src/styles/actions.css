@@ -51,7 +51,6 @@
 
 .seen {
   flex: none;
-  margin-inline-start: auto;
   padding: 1px 9px;
   border-radius: 999px;
   background: var(--grey-bg);
@@ -59,11 +58,6 @@
   color: var(--grey);
   font-size: 0.76rem;
   font-weight: 600;
-}
-
-/* "מוסתרת" beside "נצפה" (#468, point 14): the same tag; the first one takes the free space */
-.seen + .seen {
-  margin-inline-start: 6px;
 }
 
 /* --- the report button, outlined in a soft light red (#338) --- */
@@ -255,6 +249,25 @@
   margin: 0 0 14px;
   font-size: 1.2rem;
   line-height: 1.3;
+}
+
+/* a question (#568): small, its text and two buttons */
+.modal-box.is-question {
+  width: min(400px, 100%);
+}
+
+.is-question .modal-title {
+  margin-bottom: 6px;
+}
+
+.modal-text {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+.is-question .btn {
+  flex: 1;
+  min-height: 44px;
 }
 
 .modal-actions {
@@ -494,6 +507,11 @@
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
     background: var(--card);
     border-top: 1px solid var(--line);
+  }
+
+  .is-question .modal-actions {
+    padding-top: 0;
+    border-top: 0;
   }
 
   .rtiles {

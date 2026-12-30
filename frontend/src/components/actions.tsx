@@ -4,6 +4,7 @@
 // row of actions in the opened post's top bar (#550); and the notice that says, in words, what a
 // write did (#330 point 21). Colour plus words only (#323): no glyphs.
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { ApiError } from '../api'
 import type { ReportableField } from '../types'
 
@@ -120,10 +121,13 @@ function useDismiss(
  *  backdrop cancel; the focus goes back where it was. */
 function Modal({
   label,
+  describedBy,
   onCancel,
   children,
 }: {
   label: string
+  /** A question: small, and read out with the text of this id. */
+  describedBy?: string
   onCancel: () => void
   children: ReactNode
 }) {
@@ -142,20 +146,74 @@ function Modal({
       event.stopPropagation()
       cancel.current()
     }
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !box.current) return
+      const controls = [...box.current.querySelectorAll<HTMLElement>('button, input, textarea')].filter(
+        (el) => !el.matches(':disabled') && el.checkVisibility(),
+      )
+      const [first, last] = [controls[0], controls[controls.length - 1]]
+      const at = document.activeElement
+      if (box.current.contains(at) && at !== (event.shiftKey ? first : last)) return
+      event.preventDefault()
+      ;(event.shiftKey ? last : first)?.focus()
+    }
+    document.addEventListener('keydown', onTab)
     document.addEventListener('keydown', onKey, true)
     return () => {
+      document.removeEventListener('keydown', onTab)
       document.removeEventListener('keydown', onKey, true)
       if (!alreadyLocked) document.body.classList.remove('locked')
       previous?.focus?.({ preventScroll: true })
     }
   }, [])
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label={label}>
+    <div
+      className="modal"
+      role={describedBy ? 'alertdialog' : 'dialog'}
+      aria-modal="true"
+      aria-label={label}
+      aria-describedby={describedBy}
+    >
       <div className="modal-backdrop" onClick={onCancel} aria-hidden="true" />
-      <div className="modal-box" ref={box}>
+      <div className={describedBy ? 'modal-box is-question' : 'modal-box'} ref={box}>
         {children}
       </div>
     </div>
+  )
+}
+
+/** A question before something that is awkward to undo (#568): what happens, a red button and "ביטול",
+ *  where the focus starts. Over everything, whatever box it is asked from. */
+export function ConfirmWindow({
+  title,
+  text,
+  action,
+  onConfirm,
+  onCancel,
+}: {
+  title: string
+  text: string
+  action: string
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const textId = useId()
+  return createPortal(
+    <Modal label={title} describedBy={textId} onCancel={onCancel}>
+      <h2 className="modal-title">{title}</h2>
+      <p className="modal-text" id={textId}>
+        {text}
+      </p>
+      <div className="modal-actions">
+        <button type="button" className="btn danger" onClick={onConfirm}>
+          {action}
+        </button>
+        <button type="button" className="btn" onClick={onCancel} data-initial>
+          ביטול
+        </button>
+      </div>
+    </Modal>,
+    document.body,
   )
 }
 

@@ -460,7 +460,7 @@ order.
 the account and, from Phase 4, what drives the alerts. The filter bar on the home page is what the user is looking at
 now: for a signed-in user it starts from the saved profile and a change there is for this visit only; when the bar
 differs from the saved profile, a "ההעדפות שלי" button resets it to them. (The sort and "רק נצפו", #543–#545, are not part of the bar.) **The bar never saves: the preferences are
-changed only on the preferences page** (#335, 2026-10-12, amending #315, which had a "save as my preferences" in the bar;
+changed only on the profile page** (#335, #564; until round 60 "the preferences page"; 2026-10-12, amending #315, which had a "save as my preferences" in the bar;
 Ron: "so that, at least for now, the two states are clear"). The order and the card's colours follow what the bar holds
 at that moment. A guest's bar starts empty and is never saved (§10).
 
@@ -485,6 +485,11 @@ switches in over the other two. "סינון (N)" opens a panel from under the ba
 options the same way. The count and what is in force are on a line above the cards. **"הצגת הכל, בלי ההעדפות"** (#557),
 signed-in users, in "כללי": a temporary filter with both kinds, sublets and no other value; each kind's "hide women only"
 stays as it was; off, the bar returns to what it was. It is never saved.
+
+**The profile page** (#564–#569, 2026-12-30), "הפרופיל שלי", reached from the account button: "כללי" (a summary of what is
+saved, "women only", Telegram, the password and signing out) and, under "העדפות שלי", "דירה שלמה", "חדר בשותפים" and "סאבלט",
+which one save button saves together. **"Women only" is one switch there for both kinds, saved at once** (#565): both
+options' values are set. They stay two values in the profile, and the bar still filters by each.
 
 **Hidden posts** (#464–#466, 2026-10-18; the record `HiddenPost` approved 2026-10-19, #468): a signed-in user can
 hide a post. It is a per-user record like the viewed one, never written on the post (invariant 12), not available to a
@@ -520,6 +525,10 @@ Telegram** (`DECISIONS.md` #452 point 10, 2026-10-18). *Until 2026-10-18: "that 
 alerted to a user at most once (the sent-alert record, Gate F, #453); a post the Gate D key ties to an earlier one, or a
 repost, never alerts; a post whose kind is unclear or not written never alerts (#360).
 
+**Muting** (#570, #571, 2026-12-30): a linked user can turn the post alerts off on the profile page and keep the link. It holds
+from the next message on. A post first stored while muted is never alerted, also after the alerts are on again: they start from
+that moment. The admin's digest and failure alerts are not muted.
+
 ---
 
 ## 10. Users and access
@@ -531,7 +540,7 @@ repost, never alerts; a post whose kind is unclear or not written never alerts (
   (#264). A session lasts 30 days (#263). A forgotten password is reset by the admin with a temporary password that
   must be changed, and the reset ends every session (#262, #263). A user is never deleted, only disabled and enabled
   again by the admin (#265). Telegram is linked by a code the site shows and the user sends to the bot. Site and
-  Telegram share the same profile.
+  Telegram share the same profile. Signing out and unlinking Telegram ask first (#568).
 - **Viewing needs no account** (#306, #307, amended 2026-10-11): anyone who reaches the site can scroll and filter
   without signing in. **Tailscale is the only gate for viewing posts**; the one-time key guards creating an account, not
   viewing. A guest's filter lives in the browser only; a guest cannot save preferences, mark a post viewed, flag or

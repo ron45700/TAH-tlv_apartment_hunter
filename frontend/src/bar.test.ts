@@ -93,7 +93,8 @@ describe('copy from the other option (#272, #317)', () => {
     expect(copied.whole_apartment.size_sqm).toEqual({ min: 60, max: null, level: 'preference' })
     expect(copied.whole_apartment.areas).toEqual([30, 31])
     expect(copied.whole_apartment.rooms).toEqual(bar.room.rooms)
-    expect(copied.whole_apartment.hide_women_only).toBe(false)
+    expect(bar.room.hide_women_only).toBe(false)
+    expect(copied.whole_apartment.hide_women_only).toBe(true) // its own: the switch is in "כללי" (#565)
     copied.whole_apartment.areas.push(5)
     expect(bar.room.areas).toEqual([30, 31]) // a copy, not the same list
   })

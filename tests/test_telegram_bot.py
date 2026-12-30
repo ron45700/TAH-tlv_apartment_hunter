@@ -166,15 +166,139 @@ def harness(store: TiedStore, clock: Clock) -> Harness:  # noqa: F811
 # --- Gate F in the store (#453) ---
 
 
-def test_a_version_1_user_reads_as_version_2_with_no_link() -> None:
+def test_a_version_1_user_reads_as_version_3_with_no_link() -> None:
     doc = User(**user_fields()).model_dump(mode="json")
-    del doc["telegram_chat_id"], doc["telegram_linked_at"]
+    del doc["telegram_chat_id"], doc["telegram_linked_at"], doc["telegram_alerts_since"]
     read = User.from_stored_json(json.dumps({**doc, "schema_version": 1}))
-    assert read.schema_version == 2 and read.telegram_chat_id is None
+    assert read.schema_version == 3 and read.telegram_chat_id is None
+    assert read.telegram_linked_at is None and read.telegram_alerts_since is None
     with pytest.raises(ValueError):
         User.from_stored_json(json.dumps({**doc, "schema_version": 1, "telegram_chat_id": 1}))
     with pytest.raises(ValueError):
         User(**user_fields(telegram_chat_id=5))  # the chat and its time together
+
+
+def test_a_version_2_user_reads_with_the_alerts_counted_from_the_linking_time() -> None:
+    linked = {"telegram_chat_id": 5, "telegram_linked_at": NOW}
+    for fields, since in ((linked, NOW), ({}, None)):
+        doc = User(**user_fields(**fields)).model_dump(mode="json")
+        del doc["telegram_alerts_since"]
+        read = User.from_stored_json(json.dumps({**doc, "schema_version": 2}))
+        assert read.schema_version == 3 and read.telegram_alerts_since == since
+        assert read.telegram_linked_at == fields.get("telegram_linked_at")
+        assert User.from_stored_json(read.model_dump_json()) == read
+        with pytest.raises(ValueError):
+            muted = {**doc, "schema_version": 2, "telegram_alerts_since": None}
+            User.from_stored_json(json.dumps(muted))
+        with pytest.raises(ValueError):
+            User.from_stored_json(json.dumps({**doc, "schema_version": 3}))
+
+
+def test_a_stored_version_2_user_is_rewritten_only_when_next_saved(tmp_path: Path) -> None:
+    db = tmp_path / SQLITE_FILENAME
+    userdata = SqliteUserDataStore(db)
+    link = {"telegram_chat_id": CHAT, "telegram_linked_at": NOW, "telegram_alerts_since": NOW}
+    userdata.create_admin(admin(**link), new_profile(ADMIN_ID, NOW))
+    doc = json.loads(rows(db, "users")[0][-1])
+    del doc["telegram_alerts_since"]
+    old = json.dumps({**doc, "schema_version": 2})
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE users SET doc = ?", (old,))
+    read = userdata.get_user(ADMIN_ID)
+    assert read is not None and read == userdata.list_users()[0]
+    assert read.telegram_alerts_since == NOW
+    assert rows(db, "users")[0][-1] == old  # read-time only
+    userdata.save_user(read, expected=read)
+    assert json.loads(rows(db, "users")[0][-1])["schema_version"] == 3
+
+
+def test_the_alerts_time_needs_a_link_and_is_never_before_it() -> None:
+    link = {"telegram_chat_id": 5, "telegram_linked_at": NOW}
+    User(**user_fields(**link))  # muted
+    User(**user_fields(**link, telegram_alerts_since=NOW))
+    with pytest.raises(ValueError):
+        User(**user_fields(telegram_alerts_since=NOW))
+    with pytest.raises(ValueError):
+        User(**user_fields(**link, telegram_alerts_since=NOW - timedelta(seconds=1)))
+
+
+# --- muting the post alerts (#571) ---
+
+
+def session_of(store: TiedStore, at=NOW) -> str:
+    return actions.sign_in(store.userdata, "ron", ADMIN_PASSWORD, at, hasher=HASHER).token
+
+
+def test_linking_muting_unmuting_and_unlinking_set_the_alerts_time(harness: Harness) -> None:
+    userdata, token = harness.store.userdata, session_of(harness.store)
+    with pytest.raises(actions.Refused) as refused:
+        linking.set_alerts(userdata, token, True, NOW)
+    assert refused.value.reason == "not_linked"
+    harness.link()
+    assert harness.ron().telegram_alerts_since == NOW
+    later = [NOW + timedelta(hours=n) for n in range(1, 6)]
+    assert linking.set_alerts(userdata, token, True, later[0]).telegram_alerts_since == NOW
+    muted = linking.set_alerts(userdata, token, False, later[1])
+    assert muted.telegram_alerts_since is None
+    assert (muted.telegram_chat_id, muted.telegram_linked_at) == (CHAT, NOW)
+    assert linking.set_alerts(userdata, token, False, later[2]) == muted
+    on = linking.set_alerts(userdata, token, True, later[3])
+    assert on.telegram_alerts_since == later[3] and on.telegram_linked_at == NOW
+    assert linking.set_alerts(userdata, token, True, later[4]) == on
+    gone = linking.unlink(userdata, on.user_id)
+    assert gone.telegram_chat_id is None and gone.telegram_alerts_since is None
+
+
+def test_linking_again_gives_a_muted_user_the_alerts_from_that_moment(harness: Harness) -> None:
+    userdata, token = harness.store.userdata, session_of(harness.store)
+    harness.link()
+    linking.set_alerts(userdata, token, False, NOW)
+    minute = NOW + timedelta(minutes=1)
+    same = linking.link_chat(userdata, a_code(harness.store, minute), CHAT, minute)
+    assert (same.telegram_linked_at, same.telegram_alerts_since) == (NOW, minute)
+    linking.set_alerts(userdata, token, False, minute)
+    other = linking.link_chat(userdata, a_code(harness.store, minute), CHAT + 1, minute)
+    assert (other.telegram_linked_at, other.telegram_alerts_since) == (minute, minute)
+
+
+@pytest.mark.parametrize("meanwhile", ["failed sign-in", "unlink"])
+def test_a_mute_changes_its_field_alone_over_a_change_made_meanwhile(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch, meanwhile: str
+) -> None:
+    userdata, token = harness.store.userdata, session_of(harness.store)
+    harness.link()
+    save, raced = userdata.save_user, []
+
+    def racing(record: User, *, expected: User) -> User:
+        if not raced:
+            raced.append(meanwhile)
+            if meanwhile == "unlink":
+                linking.unlink(userdata, expected.user_id)
+            else:
+                with pytest.raises(actions.Refused):
+                    actions.sign_in(userdata, "ron", "a wrong password", NOW, hasher=HASHER)
+        return save(record, expected=expected)
+
+    monkeypatch.setattr(userdata, "save_user", racing)
+    if meanwhile == "unlink":
+        with pytest.raises(actions.Refused) as refused:
+            linking.set_alerts(userdata, token, False, NOW)
+        assert refused.value.reason == "not_linked" and harness.ron().telegram_chat_id is None
+    else:
+        linking.set_alerts(userdata, token, False, NOW)
+        assert harness.ron().failed_sign_ins == 1
+        assert harness.ron().telegram_alerts_since is None
+        assert harness.ron().telegram_chat_id == CHAT
+
+
+def test_the_bot_promises_no_alert_while_they_are_muted(harness: Harness) -> None:
+    harness.link()
+    linking.set_alerts(harness.store.userdata, session_of(harness.store), False, NOW)
+    harness.say("/start")
+    harness.say("hello")
+    assert harness.texts()[-2:] == [bot_module.ALREADY_LINKED_MUTED, bot_module.HELP_MUTED]
+    harness.say("/stop")
+    assert harness.texts()[-1] == bot_module.UNLINKED
 
 
 def test_a_code_links_once_within_15_minutes(tmp_path: Path) -> None:
@@ -571,7 +695,8 @@ def test_the_preferences_page_makes_a_code_and_unlinks(
     ron: TestClient,  # noqa: F811
     store: TiedStore,
 ) -> None:
-    assert ron.get("/api/telegram").json() == {"linked": False, "linked_at": None}
+    unlinked = {"linked": False, "linked_at": None, "alerts_on": False}
+    assert ron.get("/api/telegram").json() == unlinked
     other_origin = write(ron, "POST", "/api/telegram/link", {}, origin="https://elsewhere")
     assert other_origin.status_code == 403
     response = write(ron, "POST", "/api/telegram/link", {})
@@ -581,12 +706,48 @@ def test_the_preferences_page_makes_a_code_and_unlinks(
     linking.link_chat(store.userdata, body["code"], CHAT, NOW)
     linked = ron.get("/api/telegram").json()
     assert linked["linked"] is True and linked["linked_at"] == NOW.isoformat()
-    assert write(ron, "DELETE", "/api/telegram", {}).json()["linked"] is False
+    assert write(ron, "DELETE", "/api/telegram", {}).json() == unlinked
     assert store.userdata.find_user_by_chat(CHAT) is None
+
+
+def test_the_site_mutes_and_unmutes_the_users_own_alerts(
+    ron: TestClient,  # noqa: F811
+    store: TiedStore,
+    clock: Clock,  # noqa: F811
+) -> None:
+    def put(body: object, **how: str):
+        return write(ron, "PUT", "/api/telegram/alerts", body, **how)
+
+    userdata = store.userdata
+    refused = put({"on": True})
+    assert refused.status_code == 409 and refused.json()["refusal"] == "not_linked"
+    linking.link_chat(userdata, a_code(store), CHAT, NOW)
+    issued = actions.issue_key(userdata, session_of(store), "dana", NOW)
+    actions.sign_up(userdata, issued.key, "dana", "dana-password-1", NOW, hasher=HASHER)
+    danas = actions.sign_in(userdata, "dana", "dana-password-1", NOW, hasher=HASHER).token
+    code = linking.new_link_code(userdata, danas, NOW).code
+    dana = linking.link_chat(userdata, code, CHAT + 1, NOW)
+    assert ron.get("/api/telegram").json()["alerts_on"] is True
+    assert put({"on": False}, origin="https://elsewhere").status_code == 403
+    for body in ({}, {"on": "no"}, {"on": None}, {"on": False, "user_id": dana.user_id}):
+        assert put(body).status_code == 422
+    before = userdata.find_user_by_username("ron")
+    assert before is not None and before.telegram_alerts_since == NOW
+    muted = put({"on": False}).json()
+    assert muted == {"linked": True, "linked_at": NOW.isoformat(), "alerts_on": False}
+    assert ron.get("/api/telegram").json() == muted
+    after = userdata.find_user_by_username("ron")
+    assert after == before.model_copy(update={"telegram_alerts_since": None})
+    clock.now = NOW + timedelta(hours=1)
+    assert put({"on": True}).json()["alerts_on"] is True
+    on = userdata.find_user_by_username("ron")
+    assert on is not None and on.telegram_alerts_since == NOW + timedelta(hours=1)
+    assert userdata.get_user(dana.user_id) == dana  # another user's record is untouched
 
 
 def test_a_guest_cannot_link(site) -> None:  # noqa: F811
     guest = TestClient(create_app(site), base_url=ORIGIN)
+    assert write(guest, "PUT", "/api/telegram/alerts", {"on": False}).status_code == 401
     assert guest.get("/api/telegram").status_code == 401
     assert write(guest, "POST", "/api/telegram/link", {}).status_code == 401
 

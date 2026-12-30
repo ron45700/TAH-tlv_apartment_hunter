@@ -1,12 +1,12 @@
 // The site (PHASE_3.md 3.7 (f)): the list (home) with the filter bar, the opened post, and the
 // screens of build step 5: sign-in, sign-up with a key, the forced password change and the
-// preferences page. A grid of cards on a desktop and a tablet, one card under the other on a phone
+// profile page (its address is still /preferences, #564). A grid of cards on a desktop and a tablet, one card under the other on a phone
 // (#303), in one centred column that grows with the screen (#347).
 //
 // The bar (3.7 (e)(ii)): for a signed-in user it opens on the saved preferences, for a guest empty
 // (#315, #335); a change is temporary and "ההעדפות שלי" resets it. It lives in the tab's memory and
 // `sessionStorage` (#330 point 14): a reload keeps a changed bar, a new visit starts again. It is sent
-// with each list request and never saved (#335): preferences are saved on the preferences page only.
+// with each list request and never saved (#335): preferences are saved on the profile page only.
 //
 // Build step 6 (3.7 (i)), signed-in only: viewed cards are faded and listed after the unviewed (the
 // server's order, #62); an opened post marks its card viewed at once, and when the post closes the
@@ -32,7 +32,7 @@ import {
   type BarStanding,
   type BarState,
 } from './bar'
-import { NoticeBar, ReportWindow, type Notice } from './components/actions'
+import { ConfirmWindow, NoticeBar, ReportWindow, type Notice } from './components/actions'
 import { BackToTop } from './components/BackToTop'
 import { Card, type CardActions } from './components/Card'
 import { FilterBar } from './components/FilterBar'
@@ -51,11 +51,11 @@ import {
   withoutCard,
   type Loaded,
 } from './paging'
-import { navigate, postPath, useRoute } from './route'
+import { hasUnsaved, navigate, postPath, setLeaveGuard, useRoute } from './route'
 import { DEFAULT_SORT, forgetListChoices, keepSort, keepViewedOnly, storedSort, storedViewedOnly, type Sort } from './sort'
 import { PasswordScreen, SignIn, SignUp } from './screens/Account'
 import { Admin } from './screens/admin/Admin'
-import { Preferences } from './screens/Preferences'
+import { Profile } from './screens/Profile'
 import type { CardData, FlagAnswer, Reference, SessionUser } from './types'
 
 const LOADING_RETRY_MS = 2000
@@ -124,6 +124,9 @@ export function App() {
   const [notice, setNotice] = useState<Notice | null>(null)
   // the post whose report window is open (#551)
   const [reporting, setReporting] = useState<string | null>(null)
+  // signing out asks first (#568); each press of the account button opens the profile on "כללי"
+  const [signingOut, setSigningOut] = useState(false)
+  const [profileVisits, setProfileVisits] = useState(0)
   // Hiding (#464–#466, #468): the server says whether the bar is on the saved preferences.
   const [showHidden, setShowHidden] = useState(storedShowHidden)
   const [hiding, setHiding] = useState<{ on: boolean; count: number } | null>(null)
@@ -321,7 +324,10 @@ export function App() {
   const dismissNotice = useCallback(() => setNotice(null), [])
   const openPostId = route.name === 'post' ? route.id : null
   // the window belongs to the page it was opened on: the phone's Back closes it with the post
-  useEffect(() => setReporting(null), [route.name, openPostId])
+  useEffect(() => {
+    setReporting(null)
+    setSigningOut(false)
+  }, [route.name, openPostId])
   // an answer that comes late closes only its own window and its own post
   const reportOver = useCallback((id: string) => setReporting((current) => (current === id ? null : current)), [])
   const openPostNow = useRef(openPostId)
@@ -499,6 +505,8 @@ export function App() {
   }, [forgetChoices])
 
   const signOut = useCallback(() => {
+    setSigningOut(false)
+    setLeaveGuard(null) // the question asked already said what is lost
     api
       .signOut()
       .catch(() => undefined)
@@ -511,14 +519,15 @@ export function App() {
       })
   }, [forgetChoices])
 
-  const savedNow = useCallback(
-    (next: Bar) => {
-      // A bar that stood on the saved preferences follows them; a changed one stays as it is.
-      setBarState((state) => state && saved && withSaved(state, saved, next))
-      setSaved(next)
-    },
-    [saved],
-  )
+  const savedBefore = useRef(saved)
+  savedBefore.current = saved
+  const savedNow = useCallback((next: Bar) => {
+    // A bar that stood on the saved preferences follows them; a changed one stays as it is.
+    const was = savedBefore.current
+    savedBefore.current = next
+    setBarState((state) => state && was && withSaved(state, was, next))
+    setSaved(next)
+  }, [])
 
   // Where a screen needs a signed-in user, or a guest, the address follows.
   const passwordDue = user?.must_change_password === true
@@ -559,13 +568,30 @@ export function App() {
     toTop()
   }, [])
 
-  const header = <Header user={user} onSignOut={signOut} />
+  const askSignOut = () => setSigningOut(true)
+  const header = (
+    <>
+      <Header user={user} onProfile={() => setProfileVisits((n) => n + 1)} onSignOut={askSignOut} />
+      {user && signingOut && (
+        <ConfirmWindow
+          title="להתנתק מהחשבון?"
+          text={
+            (hasUnsaved() ? 'יש בפרופיל שינויים שלא נשמרו, והם יאבדו. ' : '') +
+            'כדי להיכנס שוב צריך שם משתמש וסיסמה.'
+          }
+          action="התנתקות"
+          onConfirm={signOut}
+          onCancel={() => setSigningOut(false)}
+        />
+      )}
+    </>
+  )
 
   if (passwordDue || (user && route.name === 'password')) {
     return (
       <>
         {header}
-        <PasswordScreen forced={passwordDue} onChanged={setUser} onSignOut={signOut} />
+        <PasswordScreen forced={passwordDue} onChanged={setUser} onSignOut={askSignOut} />
       </>
     )
   }
@@ -598,7 +624,15 @@ export function App() {
       <>
         {header}
         {user && saved && reference ? (
-          <Preferences saved={saved} onSaved={savedNow} groups={reference.area_groups} names={names} />
+          <Profile
+            saved={saved}
+            onSaved={savedNow}
+            groups={reference.area_groups}
+            names={names}
+            admin={user.is_admin}
+            visit={profileVisits}
+            onSignOut={askSignOut}
+          />
         ) : (
           <main className="shell screen">
             <p className="empty">טוען…</p>

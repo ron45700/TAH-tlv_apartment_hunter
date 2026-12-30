@@ -23,9 +23,12 @@ from tests.test_telegram_bot import (  # noqa: F401  (fixtures)
     environ,
     linked_ron,
     repo_of,
+    session_of,
     store,
 )
 from tests.test_telegram_client import TOKEN, FakeTelegram
+from tests.test_web import NOW
+from tlv_hunter.accounts import linking
 from tlv_hunter.contracts.group_watermark import GroupWatermark
 from tlv_hunter.jobs import send_test_digest
 from tlv_hunter.jobs.bot import watch_over
@@ -333,10 +336,14 @@ class Moment:
         return self.now
 
 
+@pytest.mark.parametrize("muted", [False, True])  # #571: muting is about post alerts only
 def test_the_failure_alert_goes_once_per_problem_and_again_when_it_returns(
     store: TiedStore,  # noqa: F811
+    muted: bool,
 ) -> None:
     linked_ron(store)
+    if muted:
+        linking.set_alerts(store.userdata, session_of(store), False, NOW)
     clock = Moment(israel(13, 7, 30))  # before the digest's hour
     runs = SqliteRunStore(store.db)
     for n in range(3):
@@ -358,8 +365,14 @@ def test_the_failure_alert_goes_once_per_problem_and_again_when_it_returns(
     assert "ממתינות" not in alerts[1]["text"]  # still standing: not alerted again
 
 
-def test_the_digest_goes_at_08_00_once_and_records_its_time(store: TiedStore) -> None:  # noqa: F811
+@pytest.mark.parametrize("muted", [False, True])  # #571: muting is about post alerts only
+def test_the_digest_goes_at_08_00_once_and_records_its_time(
+    store: TiedStore,  # noqa: F811
+    muted: bool,
+) -> None:
     linked_ron(store)
+    if muted:
+        linking.set_alerts(store.userdata, session_of(store), False, NOW)
     clock = Moment(israel(13, 7, 59))
     runs = SqliteRunStore(store.db)
     runs.save_settings(settings(), expected=None)

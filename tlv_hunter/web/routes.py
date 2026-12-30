@@ -239,6 +239,7 @@ REFUSALS: Mapping[str, tuple[str, int]] = {
     "username_taken": ("username_taken", 409),
     "password_too_short": ("password_too_short", 422),
     "changed": ("changed", 409),
+    "not_linked": ("not_linked", 409),
 }
 
 
@@ -255,6 +256,10 @@ class SignUpBody(_Body):
     key: str
     username: str
     password: str
+
+
+class AlertsBody(_Body):
+    on: bool
 
 
 class PasswordBody(_Body):
@@ -363,16 +368,19 @@ async def put_profile(request: Request) -> Response:
 
 @router.get("/telegram")
 def telegram(request: Request) -> Response:
-    """Whether the user's account is linked to a Telegram chat, and since when."""
+    """Whether the user's account is linked to a Telegram chat, since when, and whether the post
+    alerts are on (#571)."""
     site = _site(request)
-    user = _user(_signed_in_viewer(request, site))
+    return _json(_telegram_json(_user(_signed_in_viewer(request, site))))
+
+
+def _telegram_json(user: User) -> dict[str, object]:
     linked_at = user.telegram_linked_at
-    return _json(
-        {
-            "linked": user.telegram_chat_id is not None,
-            "linked_at": None if linked_at is None else linked_at.isoformat(),
-        }
-    )
+    return {
+        "linked": user.telegram_chat_id is not None,
+        "linked_at": None if linked_at is None else linked_at.isoformat(),
+        "alerts_on": user.telegram_alerts_since is not None,
+    }
 
 
 @router.post("/telegram/link")
@@ -391,12 +399,26 @@ async def telegram_link(request: Request) -> Response:
 
 @router.delete("/telegram")
 async def telegram_unlink(request: Request) -> Response:
-    """Unlinking from the preferences page: no more alerts (as `/stop` to the bot)."""
+    """Unlinking from the profile page: no more alerts (as `/stop` to the bot)."""
     site = _site(request)
     who = _signed_in_viewer(request, site)
     check_write(request)
-    linking.unlink_session_user(site.userdata, _token(who), site.clock())
-    return _json({"linked": False, "linked_at": None})
+    return _json(
+        _telegram_json(linking.unlink_session_user(site.userdata, _token(who), site.clock()))
+    )
+
+
+@router.put("/telegram/alerts")
+async def telegram_alerts(request: Request) -> Response:
+    """The post alerts muted or on again, the link kept (#571); 409 `not_linked` with no link."""
+    site = _site(request)
+    who = _signed_in_viewer(request, site)
+    body = await _write_body(request, AlertsBody)
+    try:
+        user = linking.set_alerts(site.userdata, _token(who), body.on, site.clock())
+    except actions.Refused as refusal:
+        return _refused(refusal)
+    return _json(_telegram_json(user))
 
 
 # --- a user's writes on a card (build step 6, 3.7 (i)) ---

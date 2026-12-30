@@ -160,6 +160,10 @@ export function PhoneBar(props: BarProps) {
   )
 }
 
+/** In the strip a name takes two lines at most and its switch is exactly as wide as they are, so the
+ *  three stand at equal gaps (#562): the space that must not break is a hard one. */
+const STRIP_NAMES: Record<OptionName, string> = { ...OPTION_NAMES, room: 'חדר\u00a0בדירת שותפים' }
+
 /** The three kind switches: in the bar's strip as on a computer, in "כללי" in the order of its tabs. */
 function KindSwitches({ bar, onChange, inPanel = false }: BarProps & { inPanel?: boolean }) {
   return (
@@ -167,7 +171,7 @@ function KindSwitches({ bar, onChange, inPanel = false }: BarProps & { inPanel?:
       {(inPanel ? [...OPTIONS].reverse() : OPTIONS).map((name) => (
         <Switch
           key={name}
-          label={OPTION_NAMES[name]}
+          label={inPanel ? OPTION_NAMES[name] : STRIP_NAMES[name]}
           checked={bar[name].enabled}
           onChange={(enabled) => onChange(withOption(bar, name, { enabled }))}
         />

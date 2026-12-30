@@ -5,9 +5,10 @@ the bot").
 The site makes a one-time code for the signed-in user (`new_link_code`) and shows it once, in the
 deep link `https://t.me/tlv_apartment_hunter_bot?start=<code>`; the store keeps its SHA-256. The
 bot receives `/start <code>` (or the code typed by hand) and links the chat (`link_chat`). Single
-use, valid for 15 minutes; one chat per user and one user per chat. Unlinking: the preferences page
-or `/stop` (`unlink`). A refusal is `actions.Refused`, its message only its reason: never a code or
-a hash. The log lines name `user_id` only.
+use, valid for 15 minutes; one chat per user and one user per chat. Unlinking: the profile page
+or `/stop` (`unlink`). Muting keeps the link and stops the post alerts (`set_alerts`, #571). A
+refusal is `actions.Refused`, its message only its reason: never a code or a hash. The log lines
+name `user_id` only.
 
 Failed codes are delayed as failed sign-ins are (#264): from the 5th consecutive failure in a chat,
 an attempt within 30 seconds of the last is refused without a look (`CodeAttempts`, in the bot's
@@ -25,7 +26,9 @@ from tlv_hunter.accounts.actions import (
     SIGN_IN_DELAY,
     STORE_ATTEMPTS,
     Refused,
+    _changed,
     _signed_in,
+    _update_user,
 )
 from tlv_hunter.accounts.tokens import new_link_code as _new_code
 from tlv_hunter.accounts.tokens import secret_hash
@@ -105,7 +108,12 @@ def unlink(store: UserDataStore, user_id: str) -> User:
         if current.telegram_chat_id is None:
             return current
         updated = User.model_validate(
-            {**current.model_dump(), "telegram_chat_id": None, "telegram_linked_at": None}
+            {
+                **current.model_dump(),
+                "telegram_chat_id": None,
+                "telegram_linked_at": None,
+                "telegram_alerts_since": None,
+            }
         )
         try:
             store.save_user(updated, expected=current)
@@ -117,8 +125,30 @@ def unlink(store: UserDataStore, user_id: str) -> User:
 
 
 def unlink_session_user(store: UserDataStore, token: str, now: datetime) -> User:
-    """The preferences page's "unlink": the session's own user."""
+    """The profile page's "unlink": the session's own user."""
     return unlink(store, _signed_in(store, token, now).user_id)
+
+
+def set_alerts(store: UserDataStore, token: str, on: bool, now: datetime) -> User:
+    """The profile page's "התראות פעילות" (#571), for the session's own user. Off keeps the link
+    and sends no post alert; on counts from `now`, so a post stored while muted is never sent. A
+    state already in force changes nothing. `Refused("not_linked")` when no chat is linked.
+
+    This field alone is changed, over a fresh read, by compare and set: a sign-in, a link or an
+    unlink made meanwhile stays."""
+
+    def change(fresh: User) -> User:
+        if fresh.telegram_linked_at is None:
+            raise Refused("not_linked")
+        if on == (fresh.telegram_alerts_since is not None):
+            return fresh
+        since = max(now, fresh.telegram_linked_at) if on else None
+        return _changed(fresh, telegram_alerts_since=since)
+
+    user_id = _signed_in(store, token, now).user_id
+    updated = _update_user(store, user_id, change)
+    logger.info("telegram alerts %s: user %s", "on" if on else "muted", user_id)
+    return updated
 
 
 @dataclass

@@ -17,6 +17,7 @@ from tests.test_gate_d import make_post, written
 from tests.test_userdata_store import ADMIN_ID, admin, friend
 from tlv_hunter.contracts.post_lifecycle import PostImage
 from tlv_hunter.contracts.profile import DateRangeCriterion, Profile, RangeCriterion, new_profile
+from tlv_hunter.contracts.user import User
 from tlv_hunter.dedup.stage_b import Card, KeyInputs, KeyPost, TiedPair, cards, derive_cards
 from tlv_hunter.jobs.common import SQLITE_FILENAME
 from tlv_hunter.notify.alert import (
@@ -104,7 +105,8 @@ def card_of(*members: KeyPost) -> Card:
 
 
 def linked(**changes: Any):
-    return admin(telegram_chat_id=42, telegram_linked_at=LINKED_AT, **changes)
+    link = {"telegram_chat_id": 42, "telegram_linked_at": LINKED_AT}
+    return admin(**{**link, "telegram_alerts_since": LINKED_AT, **changes})
 
 
 def profile(**option_values: Any) -> Profile:
@@ -473,6 +475,18 @@ def test_a_post_first_stored_after_linking_alerts_and_one_before_does_not() -> N
     assert due(key_post(3, fetched=LINKED_AT)) == []
 
 
+def test_a_post_stored_before_or_during_a_mute_never_alerts_and_one_after_it_does() -> None:
+    """#571: linked at 8:00, muted at 9:00, on again at 10:00."""
+    on_again = LINKED_AT + timedelta(hours=2)
+    before = key_post(1, fetched=LINKED_AT + timedelta(minutes=30))
+    during = key_post(2, fetched=LINKED_AT + timedelta(minutes=90))
+    at_it = key_post(3, fetched=on_again)
+    after = key_post(4, fetched=on_again + timedelta(minutes=1))
+    posts = (before, during, at_it, after)
+    assert due(*posts, user=linked(telegram_alerts_since=None)) == []
+    assert due(*posts, user=linked(telegram_alerts_since=on_again)) == [after.listing_id]
+
+
 def test_a_bootstrap_runs_posts_never_alert() -> None:
     # A bootstrap run creates the store: every post in it is stored before anyone links (#357).
     bootstrap = [key_post(n, fetched=LINKED_AT - timedelta(days=2)) for n in range(1, 4)]
@@ -504,7 +518,12 @@ def test_a_post_classified_outside_the_window_does_not_alert() -> None:
 def test_an_unlinked_or_disabled_user_is_alerted_nothing() -> None:
     assert due(key_post(1), user=admin()) == []
     disabled = friend(2, "dana", "b" * 32).model_copy(
-        update={"telegram_chat_id": 7, "telegram_linked_at": LINKED_AT, "disabled_at": NOW}
+        update={
+            "telegram_chat_id": 7,
+            "telegram_linked_at": LINKED_AT,
+            "telegram_alerts_since": LINKED_AT,
+            "disabled_at": NOW,
+        }
     )
     assert due(key_post(1), user=disabled) == []
 
@@ -601,6 +620,47 @@ def test_a_stop_ends_the_pass_between_two_sends(
     stops = iter([False, False, True, True])
     a_pass(userdata, notifier, [], tmp_path).run(held, lambda: next(stops))
     assert len(notifier.sent) == 1
+
+
+class ChangingNotifier(RecordingNotifier):
+    """The user changes something on the site while the pass runs: right after its first send."""
+
+    def __init__(self, userdata: SqliteUserDataStore, **changes: Any) -> None:
+        super().__init__()
+        self._userdata, self._changes = userdata, changes
+
+    def send(self, chat_id: int, alert: Alert) -> int:
+        sent = super().send(chat_id, alert)
+        if sent == 1:
+            stored = self._userdata.get_user(ADMIN_ID)
+            assert stored is not None
+            changed = User.model_validate({**stored.model_dump(), **self._changes})
+            self._userdata.save_user(changed, expected=stored)
+        return sent
+
+
+UNLINK = {"telegram_chat_id": None, "telegram_linked_at": None, "telegram_alerts_since": None}
+
+
+@pytest.mark.parametrize(
+    ("changes", "chats"),
+    [
+        ({"telegram_alerts_since": None}, [42]),  # muted
+        (UNLINK, [42]),
+        ({"telegram_alerts_since": NOW}, [42]),  # muted and on again: the older posts stay unsent
+        ({"failed_sign_ins": 1, "last_failed_sign_in_at": NOW}, [42, 42, 42]),  # not about alerts
+    ],
+)
+def test_the_user_is_read_again_before_every_send(
+    userdata: SqliteUserDataStore, tmp_path: Path, changes: dict[str, Any], chats: list[int]
+) -> None:
+    """#571: a mute in the middle of a pass stops it at once, and nothing is recorded as sent."""
+    notifier = ChangingNotifier(userdata, **changes)
+    held = [card_of(key_post(n)) for n in (1, 2, 3)]
+    result = a_pass(userdata, notifier, [], tmp_path).run(held)
+    assert [chat for chat, _ in notifier.sent] == chats
+    assert result.sent == len(chats) and result.failed_users == ()
+    assert len(sent_rows(tmp_path / SQLITE_FILENAME)) == len(chats)
 
 
 def test_the_pass_writes_nothing_on_a_post(userdata: SqliteUserDataStore, tmp_path: Path) -> None:

@@ -14,15 +14,16 @@ describe('Label in Name (#374)', () => {
   })
 
   it('the logo\'s visible words are "TLV Apartment Hunter", as its name starts', () => {
-    const html = renderToStaticMarkup(<Header user={null} onSignOut={() => {}} />)
+    const html = renderToStaticMarkup(<Header user={null} onProfile={() => {}} onSignOut={() => {}} />)
     expect(html).toContain('aria-label="TLV Apartment Hunter, לעמוד הראשי"')
     expect(html).toMatch(/TLV<\/span> <span class="w2">Apartment Hunter/)
   })
 
   it("the user pill's name starts with the username it shows", () => {
     const user = { username: 'dana', is_admin: false, must_change_password: false }
-    const html = renderToStaticMarkup(<Header user={user} onSignOut={() => {}} />)
-    expect(html).toContain('aria-label="dana, תפריט החשבון"')
+    const html = renderToStaticMarkup(<Header user={user} onProfile={() => {}} onSignOut={() => {}} />)
+    expect(html).toContain('href="/preferences" aria-label="dana, הפרופיל שלי"')
+    expect(html).toContain('aria-label="תפריט החשבון"')
     // the avatar's letter is drawn by CSS: no text before the username
     expect(html).toContain('data-letter="D"></span>')
   })

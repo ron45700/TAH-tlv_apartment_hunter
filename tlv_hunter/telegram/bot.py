@@ -70,13 +70,18 @@ LINKED = (
     "מעכשיו תגיע לכאן התראה על כל מודעה חדשה שמתאימה להעדפות."
 )
 ALREADY_LINKED = "הצ'אט הזה כבר מקושר. התראות יגיעו לכאן. /stop לביטול הקישור."
-CODE_REFUSED = "הקוד לא תקף או שפג תוקפו. צרו קוד חדש בעמוד ההעדפות באתר."
+CODE_REFUSED = "הקוד לא תקף או שפג תוקפו. צרו קוד חדש בעמוד הפרופיל באתר."
 CODE_DELAYED = "יותר מדי ניסיונות. נסו שוב בעוד {seconds} שניות."
 CHAT_ELSEWHERE = (
     "הצ'אט הזה מקושר לחשבון אחר באתר. שלחו /stop כדי לבטל את הקישור הקיים, ואז נסו שוב."
 )
-UNLINKED = "הקישור בוטל. לא יישלחו לכאן עוד התראות. אפשר לקשר שוב מעמוד ההעדפות באתר."
+UNLINKED = "הקישור בוטל. לא יישלחו לכאן עוד התראות. אפשר לקשר שוב מעמוד הפרופיל באתר."
 HELP = "התראות על מודעות חדשות יגיעו לכאן. /site לאתר, /stop לביטול הקישור."
+# While the user muted the alerts on the site (#571): neither answer may promise one.
+ALREADY_LINKED_MUTED = (
+    "הצ'אט הזה כבר מקושר, וההתראות מושתקות. מפעילים אותן בעמוד הפרופיל באתר. /stop לביטול הקישור."
+)
+HELP_MUTED = "ההתראות מושתקות. מפעילים אותן בעמוד הפרופיל באתר. /site לאתר, /stop לביטול הקישור."
 SITE_WORDS = "האתר:"
 FAILURE_HEAD = "⚠️ <b>התראת תקלה באיסוף</b>"
 BUTTON_TO_SITE = "לאתר"
@@ -297,7 +302,8 @@ class Bot:
             if argument.strip():
                 self._link(chat_id, argument.strip())
             elif user is not None:
-                self._say(chat_id, ALREADY_LINKED)
+                muted = user.telegram_alerts_since is None
+                self._say(chat_id, ALREADY_LINKED_MUTED if muted else ALREADY_LINKED)
             return
         if user is None:
             if linking.looks_like_code(text):
@@ -318,7 +324,7 @@ class Bot:
                 return
             self._finish_report(chat_id, user, pending, text or None)
             return
-        self._say(chat_id, HELP)
+        self._say(chat_id, HELP_MUTED if user.telegram_alerts_since is None else HELP)
 
     def _link(self, chat_id: int, code: str) -> None:
         now = self._clock()

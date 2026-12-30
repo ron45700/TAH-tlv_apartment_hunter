@@ -815,7 +815,9 @@ post put into words (`web/cards.py`); the glow needs the profile, to read the ad
 start at the right edge, as Hebrew reads; **the one deliberate exception is the logo, on the left** (#333). On a wide
 screen nothing else sits on the left side of the header or the bar.
 
-**(i) The header** (#333, #334). At the right, **the user area**: a guest sees "התחבר" (sign in) and beside it "הירשם"
+**(i) The header** (#333, #334). *Amended by #563 (round 60, 2026-12-30): the account button is one pill at every size, a phone
+included, with the username; the avatar and name open the profile, the chevron the menu "מעבר לפרופיל", "ניהול" (the admin),
+"התנתק", which asks first (#568).* At the right, **the user area**: a guest sees "התחבר" (sign in) and beside it "הירשם"
 (sign up); a signed-in user sees their username, and clicking it opens a menu with "ההעדפות שלי" (the preferences page)
 and under it "התנתק" (sign out). At the left, **the logo** "TLV Apartment Hunter": a designed mark and wordmark, light
 and cool (pale sky and teal), not the name set in the page's font. Nothing between them. **The header has its own
@@ -856,7 +858,10 @@ clicked) and two buttons about saving. The new bar removes both. Under the heade
 - **Its lifetime:** the tab's memory and `sessionStorage` (#330, point 14): a reload keeps a changed bar; a new visit
   starts again from the saved profile (signed in) or empty (a guest).
 
-**(iii) The preferences page.** One page, reached from the user menu's "ההעדפות שלי" (#334). **At the top, the
+**(iii) The preferences page.** *Amended by #564–#569 (round 60, 2026-12-30): it is "הפרופיל שלי", at the same address, with the
+tabs "כללי", "דירה שלמה", "חדר בשותפים" and "סאבלט"; the summary, "women only" (one switch for both kinds, saved at once),
+Telegram and the personal actions are in "כללי"; the save and the live count in the other three; the copy leaves "women only"
+out. The fields themselves are as described here.* One page, reached from the user menu's "ההעדפות שלי" (#334). **At the top, the
 profile's one sublet switch** (#317), with the line "sublets are shown in the options you switched on". Then two tabs,
 "חדר בדירת שותפים" and "דירה שלמה" (#339), each with its on/off switch and "copy from the other option" (#272: every
 value but on/off; never the sqm range into the room option; the sublet switch is the profile's and is not copied).
@@ -884,7 +889,7 @@ box**. A new user starts with #268's defaults and sets preferences on the prefer
 | Sign-in | A guest | Username, password; the refusals of 3.5 (wrong, the delay with the seconds to wait, disabled) |
 | Sign-up with a key | A guest | The key, a username (the rules of #262 shown), the password twice (no "use my current filter", #336); signed in on success |
 | The forced password change | A user with `must_change_password` | The only screen reachable (Gate C, `Session`); the same form serves "change password" from the menu |
-| The preferences page | A user | (e)(ii) |
+| The preferences page (the profile page from round 60, #564) | A user | (e)(iii) |
 
 The admin's pages are 3.8's.
 

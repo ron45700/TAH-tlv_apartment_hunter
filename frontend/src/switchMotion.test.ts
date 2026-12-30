@@ -1,6 +1,6 @@
-// The switch's squash (DECISIONS.md #548): Ron's shapes, inside the track, for both sizes and both ways.
+// The switch's one movement (DECISIONS.md #561): Ron's curve, inside the track, for both sizes and ways.
 import { describe, expect, it } from 'vitest'
-import { knobFrames, type KnobStart } from './switchMotion'
+import { SAMPLES, knobFrames, stretchAt, wayAt, type KnobFrame } from './switchMotion'
 
 const round = { scaleX: 1, scaleY: 1 }
 const sizes = [
@@ -9,46 +9,60 @@ const sizes = [
 ]
 
 describe('the knob', () => {
-  it('has the shapes given for a 40 px knob', () => {
-    const shapes = knobFrames({ left: 5, ...round }, 55, 40, 100).map((f) => [f.offset, f.scaleX * 40, f.scaleY * 40])
-    expect(shapes.map((shape) => shape.map((n) => Math.round(n * 100) / 100))).toEqual([
-      [0, 40, 40],
-      [0.43, 60, 32],
-      [0.74, 37, 42],
-      [1, 40, 40],
-    ])
+  it('follows the approved curve', () => {
+    expect([0, 0.25, 0.5, 0.75, 1].map((p) => Number(wayAt(p).toFixed(5)))).toEqual([0, 0.19375, 0.5, 0.80625, 1])
+    expect(stretchAt(0)).toBe(0)
+    expect(stretchAt(1)).toBeCloseTo(0, 10)
+    expect(stretchAt(0.5 ** (1 / 0.8))).toBeCloseTo(0.2, 10) // the widest, a little before the middle
+    const middle = knobFrames({ left: 0, ...round }, 100)[SAMPLES / 2]
+    expect(middle.x).toBeCloseTo(-50, 10)
+    expect(middle.scaleX).toBeCloseTo(1 + stretchAt(0.5), 10)
+    expect(middle.scaleY).toBeCloseTo(1 - 0.55 * stretchAt(0.5), 10)
   })
 
   for (const { name, knob, track, ends } of sizes) {
     for (const [from, to] of [ends, [...ends].reverse()]) {
-      it(`${name}, ${from} to ${to}: starts where it was, passes the target a little, ends on it, never leaves the track`, () => {
-        const frames = knobFrames({ left: from, ...round }, to, knob, track)
-        expect(frames[0].x).toBe(from - to)
-        expect(Math.sign(frames[2].x)).toBe(Math.sign(to - from))
-        expect(Math.abs(frames[2].x)).toBeLessThan(2)
-        expect(frames[3]).toMatchObject({ x: 0, scaleX: 1, scaleY: 1 })
+      it(`${name}, ${from} to ${to}: goes one way only, never past the target, never taller than round`, () => {
+        const frames = knobFrames({ left: from, ...round }, to)
+        expect(frames).toHaveLength(SAMPLES + 1)
+        expect(frames[0]).toMatchObject({ offset: 0, x: from - to, ...round })
+        rests(frames)
+        for (let i = 1; i < frames.length; i++) {
+          expect(Math.abs(frames[i].x)).toBeLessThan(Math.abs(frames[i - 1].x))
+          expect(frames[i].x * (from - to)).toBeGreaterThanOrEqual(0)
+          expect(frames[i].scaleY).toBeLessThanOrEqual(1)
+          expect(frames[i].scaleX).toBeGreaterThanOrEqual(1)
+        }
         inside(frames, to, knob, track)
       })
     }
-    it(`${name}: a second press on the way starts from the shape seen and still ends at rest`, () => {
+    it(`${name}: a second press on the way starts from what is seen and still ends at rest`, () => {
       for (let left = ends[0]; left <= ends[1]; left += 1) {
-        const start: KnobStart = { left, scaleX: 1.2, scaleY: 0.9 }
         for (const rest of ends) {
-          const frames = knobFrames(start, rest, knob, track)
-          expect(frames[0]).toMatchObject({ x: left - rest, scaleX: 1.2, scaleY: 0.9 })
-          expect(frames[3]).toMatchObject({ x: 0, scaleX: 1, scaleY: 1 })
-          inside(frames.slice(1), rest, knob, track)
+          const frames = knobFrames({ left, scaleX: 1.2, scaleY: 0.89 }, rest)
+          expect(frames[0].x).toBe(left - rest)
+          expect(frames[0].scaleX).toBeCloseTo(1.2, 10)
+          expect(frames[0].scaleY).toBeCloseTo(0.89, 10)
+          rests(frames)
+          inside(frames, rest, knob, track)
         }
       }
     })
   }
 })
 
-function inside(frames: ReturnType<typeof knobFrames>, rest: number, knob: number, track: number) {
-  for (const { x, scaleX, scaleY } of frames) {
+function rests(frames: KnobFrame[]) {
+  const last = frames[frames.length - 1]
+  expect(last.offset).toBe(1)
+  expect(last.x).toBeCloseTo(0, 10)
+  expect(last.scaleX).toBeCloseTo(1, 10)
+  expect(last.scaleY).toBeCloseTo(1, 10)
+}
+
+function inside(frames: KnobFrame[], rest: number, knob: number, track: number) {
+  for (const { x, scaleX } of frames) {
     const middle = rest + x + knob / 2
     expect(middle - (knob * scaleX) / 2).toBeGreaterThanOrEqual(0)
     expect(middle + (knob * scaleX) / 2).toBeLessThanOrEqual(track)
-    expect(knob * scaleY).toBeLessThan(track / 1.6) // the track is 22 px high for 38, 19 for 32
   }
 }

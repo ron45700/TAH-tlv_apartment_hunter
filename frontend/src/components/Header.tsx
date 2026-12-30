@@ -1,28 +1,35 @@
 // The header (#333, #334, #342): its own cool tint, the user area at the right, the logo at the left,
 // the one deliberate exception to "nothing on the left" (#324). A guest sees "התחבר" and "הירשם",
-// pills of one height (#343). A signed-in user sees one pill (#343): a round avatar with the
-// username's first letter on a sky-to-teal gradient, the username and a chevron (on a phone the
-// avatar and the chevron); it opens a menu with "ההעדפות שלי" and under it "התנתק" (#334); the admin
-// also has "ניהול" at the top, the admin's pages (3.8 (a)).
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+// pills of one height (#343). A signed-in user sees the account button (#563): a round avatar with the
+// username's first letter on a sky-to-teal gradient, the username and a chevron, in one pill at every
+// size. The chevron's menu: "מעבר לפרופיל", the admin's "ניהול" (3.8 (a)) and "התנתק", which asks first.
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
 import { navigate } from '../route'
 import type { SessionUser } from '../types'
 
 interface Props {
   /** `undefined` while the session is read: the area stays empty, so nothing jumps. */
   user: SessionUser | null | undefined
+  /** The profile is opened: on its first tab, also when it is on the screen already. */
+  onProfile: () => void
+  /** Asks first (#568). */
   onSignOut: () => void
+}
+
+/** A press that stays in this tab. */
+function plain(event: MouseEvent): boolean {
+  return !(event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
 }
 
 function go(path: string) {
   return (event: MouseEvent) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+    if (!plain(event)) return
     event.preventDefault()
     navigate(path)
   }
 }
 
-export function Header({ user, onSignOut }: Props) {
+export function Header({ user, onProfile, onSignOut }: Props) {
   return (
     <header className="appbar">
       <div className="shell appbar-row">
@@ -37,7 +44,7 @@ export function Header({ user, onSignOut }: Props) {
               </a>
             </>
           )}
-          {user && <UserMenu user={user} onSignOut={onSignOut} />}
+          {user && <AccountButton user={user} onProfile={onProfile} onSignOut={onSignOut} />}
         </div>
         <a className="logo" href="/" onClick={go('/')} aria-label="TLV Apartment Hunter, לעמוד הראשי" dir="ltr">
           <LogoMark />
@@ -51,19 +58,32 @@ export function Header({ user, onSignOut }: Props) {
   )
 }
 
-function UserMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => void }) {
+/** The account button (#563): one pill, two controls. The avatar and the name go to the profile; the
+ *  chevron opens the menu. While a password change is due there is no profile to go to, only signing out. */
+function AccountButton({ user, onProfile, onSignOut }: { user: SessionUser } & Omit<Props, 'user'>) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
+  const chevron = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const menuId = useId()
   useEffect(() => {
     if (!open) return
+    const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    items()[0]?.focus({ preventScroll: true })
     const onDown = (event: PointerEvent) => {
       if (!box.current?.contains(event.target as Node)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      const list = items()
+      const at = list.indexOf(document.activeElement as HTMLElement)
+      const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[event.key]
+      if (to !== undefined) {
+        event.preventDefault()
+        list[(to + list.length) % list.length]?.focus()
+      } else if (event.key === 'Tab') setOpen(false)
+      else if (event.key === 'Escape') {
         setOpen(false)
-        button.current?.focus()
+        chevron.current?.focus()
       }
     }
     document.addEventListener('pointerdown', onDown)
@@ -73,28 +93,45 @@ function UserMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => voi
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
+  const free = !user.must_change_password
+  const profile = free ? '/preferences' : '/password'
+  const toProfile = (event: MouseEvent) => {
+    setOpen(false)
+    if (plain(event)) onProfile()
+    go(profile)(event)
+  }
   const letter = user.username.slice(0, 1).toUpperCase()
   return (
     <div className="usermenu" ref={box}>
-      <button
-        ref={button}
-        type="button"
-        className="userpill"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`${user.username}, תפריט החשבון`}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {/* the letter is drawn by CSS, so the name starts with the username shown (#374) */}
-        <span className="avatar" aria-hidden="true" data-letter={letter} />
-        <span className="username" dir="ltr">
-          {user.username}
-        </span>
-        <span className="chev" aria-hidden="true" />
-      </button>
+      <div className="userpill">
+        <a className="userpill-me" href={profile} aria-label={`${user.username}, הפרופיל שלי`} onClick={toProfile}>
+          {/* the letter is drawn by CSS, so the name starts with the username shown (#374) */}
+          <span className="avatar" aria-hidden="true" data-letter={letter} />
+          <span className="username" dir="ltr">
+            {user.username}
+          </span>
+        </a>
+        <button
+          ref={chevron}
+          type="button"
+          className="userpill-more"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          aria-label="תפריט החשבון"
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="chev" aria-hidden="true" />
+        </button>
+      </div>
       {open && (
-        <div className="menu" role="menu">
-          {user.is_admin && !user.must_change_password && (
+        <div className="menu" role="menu" id={menuId} ref={menu} aria-label="תפריט החשבון">
+          {free && (
+            <a role="menuitem" href="/preferences" onClick={toProfile}>
+              מעבר לפרופיל
+            </a>
+          )}
+          {user.is_admin && free && (
             <a
               role="menuitem"
               href="/admin"
@@ -106,22 +143,12 @@ function UserMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => voi
               ניהול
             </a>
           )}
-          {!user.must_change_password && (
-            <a
-              role="menuitem"
-              href="/preferences"
-              onClick={(event) => {
-                setOpen(false)
-                go('/preferences')(event)
-              }}
-            >
-              ההעדפות שלי
-            </a>
-          )}
           <button
             role="menuitem"
             type="button"
+            className="is-out"
             onClick={() => {
+              chevron.current?.focus() // the question gives the focus back here
               setOpen(false)
               onSignOut()
             }}

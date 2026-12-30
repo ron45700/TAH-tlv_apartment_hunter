@@ -168,8 +168,9 @@ class UserDataStore(Protocol):
         """One transaction: the code with `code_hash` must be usable at `now` and its user not
         disabled (else `LinkCodeNotUsable`); the chat must be linked to no other user (else
         `ChatLinkedElsewhere`). The code is marked used and the user's chat set, with
-        `telegram_linked_at` at `now`; a user linking the chat already theirs keeps the first
-        time. A user linking another chat leaves the old one (one chat per user)."""
+        `telegram_linked_at` and `telegram_alerts_since` at `now`; a user linking the chat already
+        theirs keeps the first times, but one who had muted gets the alerts back from `now` (#571).
+        A user linking another chat leaves the old one (one chat per user)."""
         ...
 
     def find_user_by_chat(self, chat_id: int) -> User | None: ...

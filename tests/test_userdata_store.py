@@ -49,7 +49,7 @@ def _hash(text: str) -> str:
 def admin(**changes: Any) -> User:
     return User(
         **{
-            "schema_version": 2,
+            "schema_version": 3,
             "user_id": ADMIN_ID,
             "username": "ron",
             "password_hash": "$argon2id$hash",
@@ -63,6 +63,7 @@ def admin(**changes: Any) -> User:
             "last_failed_sign_in_at": None,
             "telegram_chat_id": None,
             "telegram_linked_at": None,
+            "telegram_alerts_since": None,
             **changes,
         }
     )

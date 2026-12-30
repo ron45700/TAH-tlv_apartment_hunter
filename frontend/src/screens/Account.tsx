@@ -2,7 +2,7 @@
 // words: a wrong username or password (one answer for both), the delay with its seconds, a disabled
 // account. Sign-up has no "use my current filter" box (#336): a new user starts with #268's defaults.
 // The forced change is the only screen reachable while it is due (Gate C, `Session`); the same form
-// serves a change the user chooses (from the preferences page).
+// serves a change the user chooses (from the profile page).
 import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { ApiError, api } from '../api'
 import { navigate } from '../route'
@@ -195,7 +195,7 @@ export function SignUp({ onSignedIn }: { onSignedIn: (user: SessionUser) => void
   }
 
   return (
-    <Screen title="הרשמה" lead="ההרשמה בקוד הזמנה אישי, חד-פעמי. אחרי ההרשמה בוחרים העדפות בעמוד ההעדפות.">
+    <Screen title="הרשמה" lead="ההרשמה בקוד הזמנה אישי, חד-פעמי. אחרי ההרשמה בוחרים העדפות בעמוד הפרופיל.">
       <form onSubmit={submit} noValidate>
         <TextField id="su-key" label="קוד הזמנה" value={key} onChange={setKey} autoComplete="off" />
         <TextField
@@ -325,7 +325,7 @@ export function PasswordScreen({
           </button>
         ) : (
           <a href="/preferences" onClick={go('/preferences')}>
-            חזרה להעדפות
+            חזרה לפרופיל
           </a>
         )}
       </p>

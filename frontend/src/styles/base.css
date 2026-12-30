@@ -56,7 +56,7 @@ button,
   --press: rgb(12 30 40 / 0.24);
 }
 
-:is(.btn-rep, .btn.rep, .rkind, .rtile) {
+:is(.btn-rep, .btn.rep, .rkind, .rtile, .barbtn.is-red, .menu .is-out) {
   --press: rgb(184 64 94 / 0.14);
 }
 
@@ -69,7 +69,7 @@ button,
   --press: rgb(14 116 144 / 0.12);
 }
 
-:is(button, .btn, .btn-o, .pill, .menu a, .sortopt, .level, .rkind, .rtile):active:not(
+:is(button, .btn, .btn-o, .pill, .menu a, .userpill-me, .sortopt, .level, .rkind, .rtile):active:not(
     :disabled,
     [aria-disabled='true'],
     :has(:disabled)
@@ -79,7 +79,7 @@ button,
 
 /* The same tint under a mouse (#553). Only where a real hover exists: a tap on a phone leaves nothing. */
 @media (hover: hover) {
-  :is(button, .btn, .btn-o, .pill, .menu a, .sortopt, .level, .rkind, .rtile):hover:not(
+  :is(button, .btn, .btn-o, .pill, .menu a, .userpill-me, .sortopt, .level, .rkind, .rtile):hover:not(
       :disabled,
       [aria-disabled='true'],
       :has(:disabled)
@@ -113,6 +113,8 @@ button,
 }
 
 .userarea {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -142,6 +144,7 @@ button,
 }
 
 .logo {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 10px;

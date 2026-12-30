@@ -4938,6 +4938,77 @@ the content in 450 ms with no jump. When the filter or the order changes, the pr
 no skeleton. No one-by-one entrance. An error or an empty answer takes its place with its message. Data already there: no
 skeleton. **Reduced motion turns off every motion of #553–#560.** *Approved by Ron, round 59.*
 
+## Phone polish, part 3: the account button, the profile page, muting (2026-12-30, round 60)
+
+*All approved by Ron in round 60's brief; the look is `data/mock/round59_preview.html`.*
+
+### 561 — The switch: one continuous motion of 370 ms
+
+Amends #548 and #553 (shapes, times and easing; the rest of #548 stays). With `p` the linear progress from 0 to 1, the
+knob's way is `0.6(3p² − 2p³) + 0.4p`; its stretch is `s = 0.2·sin(π·p^0.8)^1.4`, `scaleX = 1 + s`, `scaleY = 1 − 0.55s`:
+about 40 samples, straight lines between. It never passes its target and is never taller than round. The track's colour
+takes 280 ms, ease-in-out.
+
+### 562 — Equal gaps in "סוג חיפוש"; nothing cut in a card's kind row
+
+Amends #554. The three switches of the strip stand at equal gaps. On a closed card nothing in the kind's row is cut, and the
+card keeps its fixed height: a long kind takes two tight lines, and on a phone the tags that do not fit beside it move
+together to the free line under the location.
+
+### 563 — The account button
+
+Amends #343 (a phone's avatar and chevron only) and #334 (the menu). At every size one pill with the avatar, the username
+and a chevron, no divider; a long username ends in an ellipsis. The avatar and the name open the profile on "כללי". The
+chevron opens the menu: "מעבר לפרופיל", "ניהול" (the admin only), "התנתק" in red.
+
+### 564 — "הפרופיל שלי": the preferences page becomes the profile page
+
+Amends #334 and #335 (still the only place preferences are saved). The address stays `/preferences`. Tabs from the right:
+"כללי", then "דירה שלמה", "חדר בשותפים" and "סאבלט" under the heading "העדפות שלי", which is not a button; the heading and
+its three tabs share one light teal ground, raised around the words only. The pill is #559's.
+
+### 565 — "כללי": the summary, "women only" for both kinds, Telegram, the personal actions
+
+No save button in this tab. The summary shows both kinds and the sublets **as saved**, with one line when the other tabs hold
+unsaved changes. **"לנשים בלבד" is one switch for both kinds and saves at once:** the saved profile with both
+`hide_women_only` set, never the unsaved draft, which takes the same two values only. Two stored values that differ are said in
+words and stay until it is pressed. The profile's fields do not change, and the bar's temporary filter keeps the field per
+kind. Telegram: linking as before; linked, "התראות פעילות" (#571) and "התנתקות". "אישי": "שינוי סיסמה" in soft amber,
+"התנתק" in red. **Amends #272:** "copy from the other kind" leaves `hide_women_only` out.
+
+### 566 — The preference tabs
+
+A kind's tab holds "החיפוש הזה פעיל", the copy from the other kind and the fields as before; no summary and no "women only".
+"סאבלט" holds its one switch.
+
+### 567 — The save
+
+"שמירת ההעדפות" and the live count are in the three preference tabs only, always in sight; the button can be pressed only
+when something changed. It saves the whole draft, whichever tab is open. Leaving with unsaved changes asks first; moving
+between the tabs does not.
+
+### 568 — Signing out and unlinking Telegram ask first
+
+A small window with a red button and "ביטול": for signing out, from the menu and from the page, and for unlinking.
+
+### 569 — The profile page on a tablet and a computer
+
+The same page and tabs, in two columns from 700 px, the save on one line. The phone matters most.
+
+### 570 — Muting covers the post alerts only
+
+The admin's daily digest and failure alerts go on while the admin's post alerts are muted.
+
+### 571 — Muting Telegram alerts: `telegram_alerts_since` on `User` (version 3)
+
+**Schema change, approved explicitly by Ron.** One field, `datetime | None`: post alerts go only for posts first stored after
+it; `None` means none. The rules are in `SCHEMA.md`, Gate F. It replaces `telegram_linked_at` in the alert pass (amends #452
+point 10); every other alert rule is unchanged. **So a post stored during a mute is never sent, not even after it ends.**
+**Muting takes effect at once:** the bot reads the stored user again before every single send. The site reads and changes it
+through the Telegram endpoints (signed in, the same write checks) and writes this field alone, by compare and set on a fresh
+read, so a sign-in or a link change made meanwhile stays. **An older image cannot read a user saved as version 3:** a backup
+first, and every service updated together.
+
 ---
 
 ## Corrections to recorded facts

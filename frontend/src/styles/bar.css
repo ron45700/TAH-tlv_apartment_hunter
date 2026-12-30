@@ -2,7 +2,7 @@
    the preferences page: the switch, the level, the value pills and their popovers, the area picker.
    Right to left; on a wide screen nothing but the logo sits on the left (#324, #333). */
 
-/* --- the user menu (#343): one pill, a round avatar, the name and a chevron --- */
+/* --- the account button (#343, #563): one pill, a round avatar, the name and a chevron --- */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -11,20 +11,18 @@
 
 .usermenu {
   position: relative;
+  min-width: 0;
 }
 
+/* one pill, two controls, no line between them (#563) */
 .userpill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 3px 4px 3px 12px;
+  height: 42px;
   border-radius: 999px;
   border: 1px solid #c9dde6;
   background: #ffffff;
   box-shadow: 0 1px 2px rgb(14 116 144 / 0.12);
-  font-weight: 600;
-  font-size: 0.92rem;
   color: #0f4c5c;
 }
 
@@ -34,15 +32,58 @@
   }
 }
 
+.userpill-me,
+.userpill-more {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+}
+
+.userpill-me {
+  min-width: 0;
+  gap: 8px;
+  padding: 3px;
+  padding-inline-end: 8px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
+.userpill-more {
+  flex: none;
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+  padding-inline-end: 4px;
+}
+
+/* 44 px to touch without growing (#372) */
+.userpill-me::after,
+.userpill-more::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+
+.userpill-more::after {
+  inset-inline-end: -10px;
+}
+
 .avatar::before {
   content: attr(data-letter);
 }
 
 .avatar {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: linear-gradient(135deg, #7fd3f0 0%, var(--teal) 100%);
   color: #ffffff;
@@ -50,7 +91,9 @@
   font-size: 0.95rem;
 }
 
+/* a long name ends in an ellipsis: as much as fits beside the logo, at most 14 characters or so */
 .username {
+  min-width: 0;
   max-width: 14ch;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -61,15 +104,17 @@
 .chev {
   width: 8px;
   height: 8px;
-  margin-inline-end: 6px;
   border-right: 2px solid currentColor; /* physical: it points down in either direction */
   border-bottom: 2px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-  opacity: 0.7;
+  rotate: 45deg;
+  translate: 0 -2px;
+  opacity: 0.8;
+  transition: rotate 0.3s, translate 0.3s;
 }
 
-.userpill[aria-expanded='true'] .chev {
-  transform: translateY(2px) rotate(-135deg);
+.userpill-more[aria-expanded='true'] .chev {
+  rotate: 225deg;
+  translate: 0 2px;
 }
 
 .menu {
@@ -81,22 +126,37 @@
   padding: 6px;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
   box-shadow: 0 12px 28px rgb(29 35 43 / 0.14);
+  transform-origin: top right;
+  animation: menu-in 0.16s ease-out;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
 }
 
 .menu a,
 .menu button {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
-  padding: 10px 12px;
+  min-height: 44px;
+  padding: 8px 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 12px;
   background: none;
   color: var(--ink);
   font-size: 0.95rem;
   text-align: start;
   text-decoration: none;
+}
+
+.menu .is-out {
+  color: var(--red-ink);
 }
 
 /* --- the bar: white, sticky under the header (#342) --- */
@@ -286,6 +346,18 @@
   color: #ffffff;
 }
 
+/* the account's own actions (#565): a soft amber, and red for signing out */
+.barbtn.is-amber {
+  background: var(--amber-bg);
+  border-color: #e9bf74;
+  color: var(--amber-ink);
+}
+
+.barbtn.is-red {
+  border-color: #e9a29c;
+  color: var(--red-ink);
+}
+
 .mainbtn {
   display: block;
   width: 100%;
@@ -333,7 +405,9 @@
   background: #c3cbd2;
 }
 
-/* the knob's travel is played by the Switch component when the user presses it, and only then (#548) */
+/* the knob's travel is played by the Switch component when the user presses it, and only then (#548).
+   Its place follows the class, not :checked: the browser flips :checked before the press is read, and the
+   motion would then start where it ends */
 .switch .knob {
   position: absolute;
   top: 3px;
@@ -345,11 +419,11 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
 }
 
-.switch input:checked + .track {
+label.switch.is-on .track {
   background: var(--teal);
 }
 
-.switch input:checked + .track .knob {
+label.switch.is-on .track .knob {
   inset-inline-start: 19px;
 }
 
@@ -766,14 +840,6 @@
 }
 
 @media (max-width: 699.98px) {
-  .username {
-    display: none;
-  }
-
-  .userpill {
-    gap: 6px;
-  }
-
   .area-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -794,11 +860,10 @@
     inset: -8px -4px;
   }
 
-  /* the bar's chips and "סינון" (34 px), the user pill (40 px), the logo (36 px on a phone): 44 px to
+  /* the bar's chips and "סינון" (34 px), the logo (36 px on a phone): 44 px to
      touch without growing (#372) */
   .bchip,
   .barbtn,
-  .userpill,
   .logo {
     position: relative;
   }
@@ -815,12 +880,6 @@
   .bchip {
     overflow: clip;
     overflow-clip-margin: 8px;
-  }
-
-  .userpill::after {
-    content: '';
-    position: absolute;
-    inset: -3px 0;
   }
 
   .logo::after {

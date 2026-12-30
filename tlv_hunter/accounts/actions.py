@@ -69,6 +69,7 @@ RefusalReason = Literal[
     "no_admin",
     "code_not_usable",
     "chat_linked_elsewhere",
+    "not_linked",
 ]
 
 
@@ -442,6 +443,7 @@ def _new_user(
         last_failed_sign_in_at=None,
         telegram_chat_id=None,
         telegram_linked_at=None,
+        telegram_alerts_since=None,
     )
 
 

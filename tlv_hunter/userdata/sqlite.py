@@ -513,9 +513,15 @@ class SqliteUserDataStore:
                 raise LinkCodeNotUsable("the code's user cannot be linked")
             if any(u.telegram_chat_id == chat_id and u.user_id != user.user_id for u in users):
                 raise ChatLinkedElsewhere("the chat is linked to another user")
-            if user.telegram_chat_id != chat_id:
+            same_chat = user.telegram_chat_id == chat_id
+            if not same_chat or user.telegram_alerts_since is None:
                 user = User.model_validate(
-                    {**user.model_dump(), "telegram_chat_id": chat_id, "telegram_linked_at": now}
+                    {
+                        **user.model_dump(),
+                        "telegram_chat_id": chat_id,
+                        "telegram_linked_at": user.telegram_linked_at if same_chat else now,
+                        "telegram_alerts_since": now,
+                    }
                 )
                 conn.execute(
                     "UPDATE users SET doc = ? WHERE user_id = ?",
@@ -641,7 +647,8 @@ def _require_expected[M: BaseModel](
 
 
 def _read[M: BaseModel](model: type[M], doc: str) -> M:
-    """A stored document; a `User` through `User.from_stored_json` (a version-1 one reads as 2)."""
+    """A stored document; a `User` through `User.from_stored_json` (an older one reads as
+    version 3)."""
     if model is User:
         return User.from_stored_json(doc)  # type: ignore[return-value]
     return model.model_validate_json(doc)

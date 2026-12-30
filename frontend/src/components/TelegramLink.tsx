@@ -1,30 +1,50 @@
-// Linking Telegram from the preferences page (PHASE_4.md 4.4, point 5 A; DECISIONS.md #453). The
-// page asks the server for a one-time code and shows it once: as a link that opens the bot with the
+// Telegram on the profile page (PHASE_4.md 4.4, point 5 A; DECISIONS.md #453, #565, #571). Not linked: the
+// page asks the server for a one-time code and shows it once, as a link that opens the bot with the
 // code (t.me), and by itself to type to the bot. The code is valid for 15 minutes; while it is shown
-// the page asks every few seconds whether the bot has linked the account. Unlinking stops the alerts.
-// The link is a plain navigation the user makes: the page itself fetches nothing but the site.
+// the page asks every few seconds whether the bot has linked the account. Linked: "התראות פעילות" mutes
+// the post alerts and keeps the link; unlinking asks first. The link is a plain navigation the user
+// makes: the page itself fetches nothing but the site.
 import { useEffect, useState } from 'react'
 import { ApiError, api } from '../api'
 import { israelTime } from '../format'
 import type { TelegramCode, TelegramState } from '../types'
+import { ConfirmWindow } from './actions'
+import { Switch } from './controls'
+import { useInstant } from './useInstant'
 
 const POLL_MS = 4000
 
 type View =
   | { state: 'loading' }
   | { state: 'failed' }
-  | { state: 'linked'; since: string }
+  | { state: 'linked'; since: string; alerts: boolean }
   | { state: 'unlinked' }
   | { state: 'code'; code: TelegramCode }
 
 function viewOf(found: TelegramState): View {
-  return found.linked && found.linked_at ? { state: 'linked', since: found.linked_at } : { state: 'unlinked' }
+  return found.linked && found.linked_at
+    ? { state: 'linked', since: found.linked_at, alerts: found.alerts_on }
+    : { state: 'unlinked' }
 }
 
-export function TelegramLink() {
+export function TelegramLink({ admin }: { admin: boolean }) {
   const [view, setView] = useState<View>({ state: 'loading' })
   const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const alerts = useInstant(
+    view.state === 'linked' && view.alerts,
+    async (on) => {
+      try {
+        setView(viewOf(await api.telegramAlerts(on)))
+      } catch (error) {
+        if (!(error instanceof ApiError && error.refusal === 'not_linked')) throw error
+        setView({ state: 'unlinked' }) // unlinked meanwhile, by /stop or on another device
+        setProblem('החשבון כבר לא מקושר לטלגרם.')
+      }
+    },
+    'לא נשמר. נסו שוב.',
+  )
 
   useEffect(() => {
     api
@@ -67,6 +87,7 @@ export function TelegramLink() {
   }
 
   const unlink = async () => {
+    setAsking(false)
     setBusy(true)
     setProblem(null)
     try {
@@ -78,24 +99,31 @@ export function TelegramLink() {
     }
   }
 
+  const said = problem ?? alerts.problem
   return (
-    <section className="pcard telegram" aria-labelledby="telegram-title">
-      <h2 id="telegram-title">התראות בטלגרם</h2>
-      {view.state === 'loading' && <p className="pline">טוען…</p>}
-      {view.state === 'failed' && <p className="pline">מצב הקישור לא נטען.</p>}
+    <section className="panel-box telegram" aria-labelledby="telegram-title">
+      <h2 id="telegram-title">טלגרם</h2>
+      {view.state === 'loading' && <p className="panel-note">טוען…</p>}
+      {view.state === 'failed' && <p className="panel-note">מצב הקישור לא נטען.</p>}
       {view.state === 'linked' && (
         <>
-          <p className="pline">
-            מקושר מאז {israelTime(view.since)}. התראה על כל מודעה חדשה שמתאימה להעדפות תגיע לטלגרם.
+          <div className="box-row">
+            <Switch label="התראות פעילות" checked={alerts.on} onChange={alerts.press} describedBy="telegram-line" />
+            <button type="button" className="barbtn" disabled={busy} onClick={() => setAsking(true)}>
+              התנתקות
+            </button>
+          </div>
+          <p className="panel-note" id="telegram-line">
+            {alerts.on
+              ? `מקושר מאז ${israelTime(view.since)}. התראה על כל מודעה חדשה שמתאימה להעדפות תגיע לטלגרם.`
+              : 'ההתראות מושתקות והקישור נשמר. מודעות שנכנסות בזמן ההשתקה לא יישלחו גם אחרי שתפעילו שוב.' +
+                (admin ? ' הסיכום היומי והתראות התקלה ממשיכים להגיע.' : '')}
           </p>
-          <button type="button" className="barbtn" disabled={busy} onClick={unlink}>
-            ביטול הקישור
-          </button>
         </>
       )}
       {view.state === 'unlinked' && (
         <>
-          <p className="pline">קבלו התראה בטלגרם על כל מודעה חדשה שמתאימה להעדפות.</p>
+          <p className="panel-note">קבלו התראה בטלגרם על כל מודעה חדשה שמתאימה להעדפות.</p>
           <button type="button" className="mainbtn" disabled={busy} onClick={makeCode}>
             קישור לטלגרם
           </button>
@@ -106,19 +134,28 @@ export function TelegramLink() {
           <a className="mainbtn tg-open" href={view.code.link} target="_blank" rel="noopener noreferrer">
             פתיחת הבוט בטלגרם
           </a>
-          <p className="pline">בטלגרם לוחצים "התחל" (Start). אפשר גם לשלוח לבוט את הקוד:</p>
+          <p className="panel-note">בטלגרם לוחצים "התחל" (Start). אפשר גם לשלוח לבוט את הקוד:</p>
           <p className="tg-code" dir="ltr">
             <code>{view.code.code}</code>
           </p>
-          <p className="pline" role="status">
+          <p className="panel-note" role="status">
             הקוד בתוקף 15 דקות. הדף יתעדכן כשהקישור יושלם.
           </p>
         </>
       )}
-      {problem && (
-        <p className="savestate is-failed" role="alert">
-          {problem}
+      {said && (
+        <p className="box-problem" role="alert">
+          {said}
         </p>
+      )}
+      {asking && (
+        <ConfirmWindow
+          title="להתנתק מטלגרם?"
+          text="התראות לא יגיעו עד שתקשרו את החשבון שוב."
+          action="התנתקות"
+          onConfirm={unlink}
+          onCancel={() => setAsking(false)}
+        />
       )}
     </section>
   )
