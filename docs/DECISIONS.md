@@ -3362,6 +3362,9 @@ On a phone the three switches (the two kinds, "גם סאבלט") stay in the top
 row with the "סינון" button under them, about 90–100 px instead of 149. **Built in round 13.**
 *Ron approved the reviewer's recommendation.* No reason of his own.
 
+*Amended by #554, #555 and #558 (2026-12-30): one row of three parts, the panel instead of the full-screen sheet, the
+count above the cards.*
+
 ### 354 — A studio is a whole apartment of one room, unless the post itself says otherwise
 "סטודיו", "דירת סטודיו" or "studio" means a whole apartment (`apartment_kind` `"whole_apartment"`) with **one room**
 (`rooms` 1), unless the post itself says otherwise. *Ron's own rule (2026-10-14). Ron's reason:* he noticed the model
@@ -4844,6 +4847,7 @@ inside the track and centred in its height, right to left too. **It moves only a
 first render, and not when the value changes by itself (the reset button), where the switch now simply shows its new state.
 Fast presses always end in the right state. The real checkbox and its accessibility are unchanged; with reduced motion
 nothing moves. *Approved by Ron, round 58.*
+*The shapes and times amended by #553 (2026-12-30).*
 
 ### 549 — The photo viewer closes by a vertical swipe
 
@@ -4858,6 +4862,7 @@ as the X, so no history entry is left, and the closing touch presses nothing in 
 from right to left: "סימון כלא נצפה", "הסתר" (or "בטל הסתרה"), "דיווח", each only when offered as before. Open, the button
 is a chevron alone that closes the row. It fits beside "חזרה" at 360 px. The computer keeps its row at the foot of the post.
 Amends `PHASE_3.md` 3.7 (c) rows 31–33 and #468's "in the top bar's menu". *Approved by Ron, round 58.*
+*Amended by #553: the chevron stands to the right of the word, and the row closes as it opens, also when the post is scrolled.*
 
 ### 551 — One report window for both reports, everywhere
 
@@ -4875,6 +4880,63 @@ Rounds 52 and 53's directions (A to E) are not built; Ron improves the current d
 **Standing rule, kept from BACKLOG 17:** any later change of the card keeps the photo viewer (#542, #546, #549: the card's
 photo opens it and it marks nothing as viewed), "סדר לפי" and "רק נצפו" (#543, #544), and a viewed card drawn unfaded in
 "רק נצפו". *Ron, round 58.*
+
+### 553 — Corrections to round 58, from the owner's iPhone
+
+**The switch** was too fast: 680 ms, softer. For a 40 px knob: 60x32 at 43% of the time, about 37x42 just past the target
+at 74%, 40x40 at the end; each part eased by `cubic-bezier(.35,.03,.45,1)`; the track's colour over 430 ms. **"פעולות"** in
+the opened post on a phone: the chevron is to the right of the word; the row closes with the same motion and speed as it
+opens, reversed; its button, a press outside, Escape and scrolling the post close it. **On a computer** buttons and pills
+show the pressed tint under the mouse too, only where a real hover exists, so a tap on a phone leaves nothing tinted.
+Amends #547, #548 and #550. *Approved by Ron, round 59 (2026-12-30).*
+
+### 554 — The bar on a phone: one row of three parts
+
+Under 700 px. "סוג חיפוש", "סינון (N)", "סדר לפי": three equal parts with a thin line between them, no frames, each a word
+and a chevron. "סוג חיפוש" slides the three kind switches in from right to left over the other two parts; the word and its
+flipped chevron stay at the right, and pressing again closes. The switches and their names are the same; a name may wrap. A
+tablet and a computer keep their bar. Amends #353 and the phone's part of #543–#545. *Approved by Ron, round 59.*
+
+### 555 — "סינון" on a phone opens a panel from under the bar
+
+It replaces the full-screen sheet: it opens downward over the list and closes upward; the bar stays in sight and nothing
+in it moves. Tabs from the right: "כללי", "דירה שלמה", "חדר בשותפים", "סאבלט". Under them, on every tab, "רק נצפו" and
+"הצגת מוסתרים", each offered exactly when it was. "כללי" holds the three kind switches, #557's switch and, when the filter
+differs from the saved one, "ההעדפות שלי"; a kind's tab holds its fields, or says that the kind is off, its values kept;
+"סאבלט" holds its one switch. "הצגת N מודעות" is always at the foot and closes the panel. The phone's Back closes it and
+stays on the list; closing in any other way leaves no history entry, as the photo viewer (#542). *Approved by Ron, round 59.*
+
+### 556 — "סדר לפי" on a phone opens downward the same way
+
+As tall as its five options, the list dimmed behind it; choosing one closes it. The word is marked when the order is not the
+default. While "רק נצפו" is on the part is not shown and the other two do not move. The order itself is unchanged (#543).
+*Approved by Ron, round 59.*
+
+### 557 — "הצגת הכל, בלי ההעדפות": a temporary switch, never saved
+
+Signed-in users only, in "כללי". On: both kinds and sublets on, no other value set; **"women only" posts are not added:**
+each kind's `hide_women_only` stays as it was. Off: the bar returns to what it was. Changing a value while it is on turns it
+off and keeps what is on the screen. It is a temporary filter like any other, so #335 and the hiding rule (#465) apply
+unchanged. No new field: the bar sends the same profile shape. *Approved by Ron, round 59.*
+
+### 558 — On a phone the count leaves the bar
+
+A line above the cards says it and scrolls away with them: "89 מודעות", then what is in force: the saved preferences or
+"סינון זמני", "רק נצפו", the order when not the default, hidden ones shown or "N מוסתרות". "ההעדפות שלי" is on it when the
+filter differs. Amends #353 and `PHASE_3.md` 3.7 (e)(ii)'s status line, on a phone only. *Approved by Ron, round 59.*
+
+### 559 — The gliding pill
+
+One shared pill slides to the choice and takes its width, 400 ms with a slight bounce: in the filter panel's tabs and in
+every "העדפה / חובה" control, at every size. Not on the first render; right after a resize and once the fonts load.
+*Approved by Ron, round 59.*
+
+### 560 — The loading skeleton
+
+On the list's first load and while an opened post loads: grey shapes pulse in the real layout's size, then cross over to
+the content in 450 ms with no jump. When the filter or the order changes, the present list stays until the new one comes:
+no skeleton. No one-by-one entrance. An error or an empty answer takes its place with its message. Data already there: no
+skeleton. **Reduced motion turns off every motion of #553–#560.** *Approved by Ron, round 59.*
 
 ---
 

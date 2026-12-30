@@ -7,7 +7,7 @@ is approved*. `SESSION_LOG.md` records *what happened*. None of them tracks whet
 actually reached the code, which is how decisions #37 and #38 were approved on 2026-09-14 and were
 still unimplemented on 2026-10-02.
 
-**Last updated:** 2026-12-30 (round 58)
+**Last updated:** 2026-12-30 (round 59)
 
 ## Rules
 
@@ -127,7 +127,8 @@ report, the pause held until a Facebook run succeeds, one alert per failed "run 
 page and in the alert (#541). Deployed by Ron: the running images carry b030179, up since 2026-12-11 (item 19 closed in round 56).**
 **Round 56 (2026-12-29): a photo viewer from the closed card (#542), front end only; deployed by Ron, who looked at it on a computer and on his phone and is happy with it. (He did not report on the signed-in viewed check; round 57 observed it on a scratch copy.)**
 **Round 57 (2026-12-29): zoom in the photo viewer on touch screens (#546), "סדר לפי" (#543) and "רק נצפו" (#544, #545), front end plus the order and a read method on the server; built and checked in a real browser over `serve --copy` ; deployed by Ron, who checked it and found no bug (item 21 closed in round 58). Ron still judges the size sort in use and may remove it (#543).**
-**Round 58 (2026-12-30): phone polish, part 1 of 3, front end only: no tap highlight and a pressed state (#547), the switch's squash (#548), the viewer closed by a vertical swipe (#549), the phone's row of actions (#550), one report window (#551); built and checked in a real browser over `serve --copy` (item 22). The October design demos are rejected and item 17 is closed (#552).**
+**Round 58 (2026-12-30): phone polish, part 1 of 3, front end only: no tap highlight and a pressed state (#547), the switch's squash (#548), the viewer closed by a vertical swipe (#549), the phone's row of actions (#550), one report window (#551); built and checked in a real browser over `serve --copy` ; deployed by Ron, who checked it on his iPhone: it works, with the corrections of #553 (item 22 closed in round 59). The October design demos are rejected and item 17 is closed (#552).**
+**Round 59 (2026-12-30): phone polish, part 2 of 3, front end only: round 58's corrections (#553), the one-row bar and its panels (#554–#556), "הצגת הכל, בלי ההעדפות" (#557), the line above the cards (#558), the gliding pill (#559), the loading skeleton (#560); built and checked in a real browser over `serve --copy` (item 24).**
 **Standing rule (#552):** any later change of the card keeps the photo viewer (`PhotoViewer.tsx`, `usePinchZoom.ts`, `viewer.ts`, `styles/viewer.css`; opened from the card's photo, marking nothing as viewed), "סדר לפי" and "רק נצפו", and a viewed card drawn unfaded in "רק נצפו".
 
 | # | Item | Source | Needs |
@@ -142,8 +143,8 @@ page and in the alert (#541). Deployed by Ron: the running images carry b030179,
 | 14 | **Ron checks v6 streets on real alerts** (#484): instructions version 6 copies a street with its house number; no regression run was made for it (Ron's decision). On the next real alerts, a multi-area post whose text gives a number should show "- רחוב: <street> <number>" with no " (מיקום מדויק לא ודאי)". A number written apart from the name is kept with it, and a number not in the text is dropped with the name kept (#486, amending #162); watch the classify log's dropped-names line for streets still dropped. Stored posts keep their version-5 streets (no reclassify) | `DECISIONS.md` #484, #486 | Ron, on the next alerts |
 | 15 | **Yad2 (phase 6, `docs/PHASE_6.md`)**: decisions #489–#535; every build step built and **DEPLOYED 2026-10-25** (§6.17), Yad2 turned on from the schedule page; the bootstrap and two runs clean, no block; `ASSUMPTIONS.md` Y1 and Y3 VERIFIED. **DoD 1 and 2 are RUNNING, not done:** two days unattended at its rhythm, and Ron's reading of real Yad2 cards and alerts (#511). Not yet seen: a block (DoD 3), a bump, a Yad2 alert, the 06:00 run's length (#526). Open beside it: item 17 | `DECISIONS.md` #60, #489–#535 | Ron: the two days; his reading of the cards |
 | 16 | **A separate later round (not round 42): "Ron" becomes "the owner" across `docs/`.** Mechanical, the content unchanged; a quote of Ron's becomes "the owner's words". `README.md` already names neither (round 42: "user" and "admin" only) | Ron, round 42 | A round of its own, when Ron schedules it |
-| 22 | **Deploy round 58 (#547–#551):** the site's image only (rebuild and restart `site`); no store write, no backup, no migration. Then, on a real iPhone: press a few buttons (no dark rectangle, a light tint while pressed); in the photo viewer swipe up and down at normal size, sideways, and while zoomed; the switches; "פעולות" in an opened post; "דיווח" from a card | `DECISIONS.md` #547–#551; `SESSION_LOG.md` round 58 | Ron: the deploy, then the look on the iPhone |
-| 23 | **Phone polish, parts 2 and 3, not to be built before Ron opens them:** round 59 (the filter bar, the filter panel, the gliding tabs, the loading skeleton) and round 60 (the profile page, muting Telegram alerts) | Ron, round 58 | Ron opens each round |
+| 23 | **Phone polish, part 3, not to be built before Ron opens it:** round 60 (the profile page, the account button and its menu, muting Telegram alerts) | Ron, rounds 58 and 59 | Ron opens the round |
+| 24 | **Deploy round 59 (#553–#560):** the site's image only (rebuild and restart `site`); no store write, no backup, no migration. Then, on a real iPhone: the switch's speed; "פעולות" opening, closing and closing by a scroll; the bar's three parts; the filter panel with the keyboard open and with Safari's address bar shown and hidden; Back (the edge swipe too) with a panel open; "הצגת הכל"; the skeleton on a slow connection | `DECISIONS.md` #553–#560; `SESSION_LOG.md` round 59 | Ron: the deploy, then the look on the iPhone |
 
 ### For phase 3 (`DECISIONS.md` #214, #225)
 

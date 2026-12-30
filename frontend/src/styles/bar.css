@@ -28,8 +28,10 @@
   color: #0f4c5c;
 }
 
-.userpill:hover {
-  border-color: #9ccbd9;
+@media (hover: hover) {
+  .userpill:hover {
+    border-color: #9ccbd9;
+  }
 }
 
 .avatar::before {
@@ -97,11 +99,6 @@
   text-decoration: none;
 }
 
-.menu a:hover,
-.menu button:hover {
-  background: var(--grey-bg);
-}
-
 /* --- the bar: white, sticky under the header (#342) --- */
 .filterbar {
   position: sticky;
@@ -114,7 +111,34 @@
 }
 
 .filterbar.is-waiting {
-  height: 60px;
+  height: 141px; /* about the bar's own, so little moves when it comes */
+}
+
+/* a signed-in user's list controls take a line of their own on a tablet */
+@media (max-width: 1189.98px) {
+  .filterbar.is-waiting.is-user {
+    height: 183px;
+  }
+}
+
+/* the taller controls under a finger */
+@media (pointer: coarse) {
+  .filterbar.is-waiting {
+    height: 151px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 1189.98px) {
+  .filterbar.is-waiting.is-user {
+    height: 205px;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .filterbar.is-waiting,
+  .filterbar.is-waiting.is-user {
+    height: 55px;
+  }
 }
 
 .bar-row {
@@ -207,8 +231,10 @@
   text-overflow: ellipsis;
 }
 
-.bchip:hover {
-  border-color: #9ccbd9;
+@media (hover: hover) {
+  .bchip:hover {
+    border-color: #9ccbd9;
+  }
 }
 
 /* a control holding a value: a filled pill with the value in words (3.7 (e)) */
@@ -235,9 +261,11 @@
   text-underline-offset: 2px;
 }
 
-.bchip-clear:hover,
-.linkbtn:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .bchip-clear:hover,
+  .linkbtn:hover {
+    color: var(--ink);
+  }
 }
 
 .barbtn {
@@ -250,10 +278,6 @@
   font-weight: 600;
   font-size: 0.88rem;
   white-space: nowrap;
-}
-
-.barbtn:hover {
-  background: #f0f8fa;
 }
 
 .barbtn.is-reset {
@@ -272,10 +296,6 @@
   color: #ffffff;
   font-weight: 700;
   font-size: 1rem;
-}
-
-.mainbtn:hover:not(:disabled) {
-  background: #0c6680;
 }
 
 .mainbtn:disabled {
@@ -362,8 +382,10 @@
   padding: 4px 14px;
   border-radius: 999px;
   font-size: 0.85rem;
+  font-weight: 600; /* the same on and off, so the row keeps its width */
   color: var(--muted);
   cursor: pointer;
+  transition: color 0.25s;
 }
 
 .level input {
@@ -375,10 +397,38 @@
 }
 
 .level.is-on {
-  background: #ffffff;
   color: var(--ink);
-  font-weight: 700;
+}
+
+/* the pill that slides to the choice, one for its whole row (#559; components/useGlide.ts) */
+.glide {
+  position: relative;
+}
+
+.glide > :not(.glide-pill) {
+  z-index: 1;
+}
+
+.glide-pill {
+  position: absolute;
+  left: 0;
+  width: 0;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.glide-pill.is-gliding {
+  transition: transform 0.4s cubic-bezier(0.3, 1.25, 0.5, 1), width 0.4s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.levels .glide-pill {
+  inset-block: 2px;
   box-shadow: 0 1px 2px rgb(29 35 43 / 0.15);
+}
+
+.panel-tabs .glide-pill {
+  inset-block: 4px;
+  box-shadow: 0 2px 6px rgb(29 35 43 / 0.18);
 }
 
 .level:has(input:focus-visible) {
@@ -697,127 +747,9 @@
   outline-offset: 2px;
 }
 
-/* --- the phone: the sticky bar compacted (point 39, option A, round 13): the three switches on one
-   row (a long label wraps inside its own switch, never the row), then one dense row with the count,
-   "ההעדפות שלי" when changed, and "סינון (N)"; about 95 px instead of 149 --- */
-.filterbar.is-phone {
-  padding-block: 4px 6px;
-}
-
-.filterbar.is-phone .kinds {
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.filterbar.is-phone .switch {
-  flex: 0 1 auto;
-  min-width: 0;
-  gap: 6px;
-  font-size: 0.82rem;
-  line-height: 1.15;
-}
-
-.filterbar.is-phone .switch .track {
-  width: 32px;
-  height: 19px;
-}
-
-.filterbar.is-phone .switch .knob {
-  width: 13px;
-  height: 13px;
-}
-
-.filterbar.is-phone .switch input:checked + .track .knob {
-  inset-inline-start: 16px;
-}
-
-.bar-statusrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.bar-statusrow .bar-status {
-  flex-wrap: nowrap;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  font-size: 0.84rem;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.bar-statusrow .bar-status > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bar-statusrow .barbtn {
-  flex: none;
-  height: 34px;
-}
-
 /* "הצגת מוסתרים" in the status line (#465, #468): never cut; on a phone, smaller beside the count */
 .bar-status .switch {
   flex: none;
-}
-
-.filterbar.is-phone .bar-status .switch {
-  font-size: 0.8rem;
-  gap: 5px;
-}
-
-/* the changed bar's long words: the reset button beside them says the rest on a phone */
-.filterbar.is-phone .status-long {
-  display: none;
-}
-
-.barsheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  background: var(--page);
-}
-
-.barsheet-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
-}
-
-.barsheet-top h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.barsheet-body {
-  flex: 1;
-  overflow: auto;
-  padding: 14px 16px 24px;
-}
-
-.sheet-kind {
-  margin-bottom: 16px;
-  padding: 14px 14px 2px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.sheet-kind h3 {
-  margin: 0 0 12px;
-  font-size: 1.02rem;
-  color: #0b4d5e;
 }
 
 .sheet-areas {
@@ -831,12 +763,6 @@
   font-weight: 700;
   font-size: 0.95rem;
   cursor: pointer;
-}
-
-.barsheet-foot {
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: var(--card);
-  border-top: 1px solid var(--line);
 }
 
 @media (max-width: 699.98px) {
@@ -936,10 +862,6 @@
   white-space: nowrap;
 }
 
-.sortopt:hover {
-  background: #f0f8fa;
-}
-
 .sortopt.is-on {
   background: #e3f3f6;
   color: #0b4d5e;
@@ -961,31 +883,4 @@
 .sortctl .popover {
   width: max-content;
   min-width: 230px;
-}
-
-/* the phone: one more thin row under the status row, the three choices side by side */
-.bar-listrow {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.bar-listrow:empty {
-  display: none;
-}
-
-.bar-listrow .switch {
-  flex: none;
-  font-size: 0.8rem;
-  gap: 5px;
-}
-
-.bar-listrow .bchip {
-  height: 30px;
-  padding: 0 11px;
-  font-size: 0.8rem;
-  max-width: 11.5rem;
 }

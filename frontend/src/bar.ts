@@ -107,6 +107,41 @@ export function immediateEntry(range: DateRange | null): DateRange {
   return { earliest: null, latest: null, immediate: true, level: range?.level ?? 'preference' }
 }
 
+/** Where the bar stands beside the saved preferences; a guest has none. */
+export type BarStanding = 'guest' | 'saved' | 'changed'
+
+/** "הצגת הכל, בלי ההעדפות" (#557): both kinds and sublets, no other value; "women only" posts are not
+ *  added, so each kind keeps its own `hide_women_only`. */
+export function showAllBar(bar: Bar): Bar {
+  const all = (option: SearchOption): SearchOption => ({ ...emptyOption(), hide_women_only: option.hide_women_only })
+  return { room: all(bar.room), whole_apartment: all(bar.whole_apartment), include_sublets: true }
+}
+
+/** The bar and, while "הצגת הכל" is on, the bar it goes back to. */
+export interface BarState {
+  bar: Bar
+  before: Bar | null
+}
+
+/** The switch pressed: on, everything; off, the bar as it was. */
+export function withShowAll(state: BarState, on: boolean): BarState {
+  if (on) return state.before ? state : { bar: showAllBar(state.bar), before: state.bar }
+  return state.before ? { bar: state.before, before: null } : state
+}
+
+/** Any value changed by the user, or the reset: the switch goes off and what is on the screen stays. */
+export function withBar(bar: Bar): BarState {
+  return { bar, before: null }
+}
+
+/** The preferences were saved: a bar that stood on them follows, also the one "הצגת הכל" goes back to. */
+export function withSaved(state: BarState, was: Bar, now: Bar): BarState {
+  return {
+    bar: state.before === null && sameBar(state.bar, was) ? now : state.bar,
+    before: state.before && sameBar(state.before, was) ? now : state.before,
+  }
+}
+
 /** Field by field, whatever the order of the keys: "changed" is computed so (3.7 (e)). */
 export function sameBar(a: Bar, b: Bar): boolean {
   return canonical(barOf(a)) === canonical(barOf(b))

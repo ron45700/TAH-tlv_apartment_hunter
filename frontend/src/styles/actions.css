@@ -73,10 +73,6 @@
   cursor: pointer;
 }
 
-.btn-rep:hover {
-  background: var(--rep-bg);
-}
-
 .btn-act {
   height: 36px;
   padding: 0 14px;
@@ -96,6 +92,32 @@
   gap: 5px;
 }
 
+.actrow {
+  gap: 0;
+}
+
+/* the row's window: from nothing to the row's own width, and back the same way */
+.actrow-window {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-columns 0.36s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.36s, visibility 0s 0.36s;
+}
+
+.actrow.is-open .actrow-window {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition: grid-template-columns 0.36s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.36s, visibility 0s;
+}
+
+.actrow-items {
+  min-width: 0;
+  overflow-x: clip; /* only sideways: the buttons' 44 px touch areas reach above and below */
+  padding-inline-end: 5px;
+}
+
 .actrow .btn-act {
   flex: none;
 }
@@ -107,9 +129,9 @@
 
 /* the narrowest phones: a little smaller, so a gap stays beside "חזרה" */
 @media (max-width: 379.98px) {
-  .actrow,
   .actrow-items {
     gap: 4px;
+    padding-inline-end: 4px;
   }
 
   .actrow-items .btn-act {
@@ -126,11 +148,23 @@
 .actrow-toggle {
   justify-content: center;
   gap: 8px;
+  transition: padding 0.36s cubic-bezier(0.3, 0, 0.2, 1), gap 0.36s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.actrow-word {
+  max-width: 3.3em;
+  overflow: hidden;
+  transition: max-width 0.36s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.36s;
 }
 
 .actrow.is-open .actrow-toggle {
-  width: 34px;
-  padding: 0;
+  padding: 0 12px;
+  gap: 0;
+}
+
+.actrow.is-open .actrow-word {
+  max-width: 0;
+  opacity: 0;
 }
 
 /* drawn, a control's affordance; physical: closed it points right, where the row opens, and open left */
@@ -141,6 +175,7 @@
   border-right: 2px solid currentColor;
   translate: -2px 0;
   rotate: 45deg;
+  transition: rotate 0.36s, translate 0.36s;
 }
 
 .actrow.is-open .actrow-chev {
@@ -162,18 +197,10 @@
   cursor: pointer;
 }
 
-.btn.quiet:hover {
-  background: var(--grey-bg);
-}
-
 .btn.rep {
   color: var(--rep);
   border-color: var(--rep-line);
   cursor: pointer;
-}
-
-.btn.rep:hover {
-  background: var(--rep-bg);
 }
 
 .btn.danger {
@@ -181,10 +208,6 @@
   border-color: var(--red);
   color: #ffffff;
   cursor: pointer;
-}
-
-.btn.danger:hover:not(:disabled) {
-  background: #a8234a;
 }
 
 .btn:disabled {
@@ -283,8 +306,10 @@
   line-height: 1.5;
 }
 
-.rkind:hover {
-  border-color: var(--rep-line);
+@media (hover: hover) {
+  .rkind:hover {
+    border-color: var(--rep-line);
+  }
 }
 
 .rkind.is-picked {
@@ -342,8 +367,10 @@
   accent-color: var(--red);
 }
 
-.rtile:hover {
-  border-color: var(--rep-line);
+@media (hover: hover) {
+  .rtile:hover {
+    border-color: var(--rep-line);
+  }
 }
 
 .rtile.is-picked {
@@ -506,23 +533,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .notice {
     animation: notice-in 180ms ease-out;
-  }
-
-  /* the row opens towards the right, out of its button */
-  .actrow-items {
-    animation: actrow-in 200ms ease-out;
-  }
-
-  @keyframes actrow-in {
-    from {
-      opacity: 0;
-      clip-path: inset(-12px 100% -12px 0);
-      translate: -10px 0;
-    }
-
-    to {
-      clip-path: inset(-12px -4px -12px 0);
-    }
   }
 
   @keyframes notice-in {

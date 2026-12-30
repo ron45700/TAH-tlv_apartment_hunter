@@ -18,12 +18,27 @@
 // 3.8: the admin's pages under /admin (screens/admin/), behind the same header.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from './api'
-import { barHeldCount, barOf, currentBar, emptyBar, refusalWords, sameBar, type Bar } from './bar'
+import {
+  barHeldCount,
+  barOf,
+  currentBar,
+  emptyBar,
+  refusalWords,
+  sameBar,
+  withBar,
+  withSaved,
+  withShowAll,
+  type Bar,
+  type BarStanding,
+  type BarState,
+} from './bar'
 import { NoticeBar, ReportWindow, type Notice } from './components/actions'
 import { BackToTop } from './components/BackToTop'
 import { Card, type CardActions } from './components/Card'
-import { FilterBar, type BarStanding } from './components/FilterBar'
+import { FilterBar } from './components/FilterBar'
 import { Header } from './components/Header'
+import { ListLine } from './components/PhoneBar'
+import { Crossfade, ListSkeleton } from './components/Skeleton'
 import { PostView, type PostActions } from './components/PostView'
 import {
   PAGE,
@@ -65,21 +80,23 @@ function keepShowHidden(show: boolean): void {
   }
 }
 
-/** The bar kept for this tab, if it belongs to the same viewer (a username, or a guest). */
-function storedBar(owner: string | null): Bar | null {
+/** The bar kept for this tab, if it belongs to the same viewer (a username, or a guest), with the one
+ *  "הצגת הכל" goes back to (#557). */
+function storedBar(owner: string | null): BarState | null {
   try {
     const raw = sessionStorage.getItem(BAR_KEY)
     if (!raw) return null
-    const kept = JSON.parse(raw) as { owner: string | null; bar: Bar }
-    return kept.owner === owner && kept.bar ? currentBar(kept.bar) : null
+    const kept = JSON.parse(raw) as { owner: string | null; bar: Bar; before?: Bar | null }
+    if (kept.owner !== owner || !kept.bar) return null
+    return { bar: currentBar(kept.bar), before: kept.before ? currentBar(kept.before) : null }
   } catch {
     return null
   }
 }
 
-function keepBar(owner: string | null, bar: Bar): void {
+function keepBar(owner: string | null, state: BarState): void {
   try {
-    sessionStorage.setItem(BAR_KEY, JSON.stringify({ owner, bar }))
+    sessionStorage.setItem(BAR_KEY, JSON.stringify({ owner, ...state }))
   } catch {
     // a browser that keeps nothing: the bar lives in the tab's memory only
   }
@@ -98,7 +115,8 @@ export function App() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined)
   const [reference, setReference] = useState<Reference | null>(null)
   const [saved, setSaved] = useState<Bar | null>(null)
-  const [bar, setBar] = useState<Bar | null>(null)
+  const [barState, setBarState] = useState<BarState | null>(null)
+  const bar = barState?.bar ?? null
   const [list, setList] = useState<Loaded | null>(null)
   const [failed, setFailed] = useState(false)
   const [barProblem, setBarProblem] = useState<string | null>(null)
@@ -115,6 +133,9 @@ export function App() {
   const [viewedChoice, setViewedChoice] = useState(storedViewedOnly)
   // set by those two controls alone: the list that comes back from their change starts at the top
   const topAfterLoad = useRef(false)
+  // under a phone's open panel the page does not move: the top is reached once it has closed (#556)
+  const panelOpen = useRef(false)
+  const topOnClose = useRef(false)
   const now = useNow()
   const phone = useMedia(PHONE)
   const openedFromList = useRef(false)
@@ -138,7 +159,7 @@ export function App() {
     if (user === undefined) return
     if (user === null || user.must_change_password) {
       setSaved(null)
-      setBar(storedBar(null) ?? emptyBar())
+      setBarState(storedBar(null) ?? withBar(emptyBar()))
       return
     }
     let live = true
@@ -148,12 +169,12 @@ export function App() {
         if (!live) return
         const mine = barOf(profile)
         setSaved(mine)
-        setBar(storedBar(user.username) ?? mine)
+        setBarState(storedBar(user.username) ?? withBar(mine))
       })
       .catch(() => {
         if (!live) return
         setSaved(null)
-        setBar(emptyBar())
+        setBarState(withBar(emptyBar()))
       })
     return () => {
       live = false
@@ -161,8 +182,8 @@ export function App() {
   }, [user])
 
   useEffect(() => {
-    if (bar && user !== undefined) keepBar(owner, bar)
-  }, [bar, owner, user])
+    if (barState && user !== undefined) keepBar(owner, barState)
+  }, [barState, owner, user])
 
   // The list follows the bar, a moment after the last change; an older request is dropped. A load
   // brings its whole order and its first cards (#376). Before the site's first grouping the API
@@ -182,7 +203,7 @@ export function App() {
             if (topAfterLoad.current) {
               // a shorter list makes the browser stop a smooth scroll half way: finish it, at once
               topAfterLoad.current = false
-              requestAnimationFrame(() => toTop('auto'))
+              if (!panelOpen.current) requestAnimationFrame(() => toTop('auto'))
             }
             setHiding(answer.hiding === undefined ? null : { on: answer.hiding, count: answer.hidden_count ?? 0 })
             setFailed(false)
@@ -300,7 +321,7 @@ export function App() {
   const dismissNotice = useCallback(() => setNotice(null), [])
   const openPostId = route.name === 'post' ? route.id : null
   // the window belongs to the page it was opened on: the phone's Back closes it with the post
-  useEffect(() => setReporting(null), [route])
+  useEffect(() => setReporting(null), [route.name, openPostId])
   // an answer that comes late closes only its own window and its own post
   const reportOver = useCallback((id: string) => setReporting((current) => (current === id ? null : current)), [])
   const openPostNow = useRef(openPostId)
@@ -472,7 +493,7 @@ export function App() {
   const signedIn = useCallback((next: SessionUser) => {
     forgetBar() // the bar opens on the saved preferences (#335)
     forgetChoices()
-    setBar(null)
+    setBarState(null)
     setUser(next)
     navigate(next.must_change_password ? '/password' : '/', { replace: true })
   }, [forgetChoices])
@@ -484,7 +505,7 @@ export function App() {
       .finally(() => {
         forgetBar()
         forgetChoices()
-        setBar(null)
+        setBarState(null)
         setUser(null)
         navigate('/', { replace: true })
       })
@@ -493,10 +514,10 @@ export function App() {
   const savedNow = useCallback(
     (next: Bar) => {
       // A bar that stood on the saved preferences follows them; a changed one stays as it is.
-      if (bar && saved && sameBar(bar, saved)) setBar(next)
+      setBarState((state) => state && saved && withSaved(state, saved, next))
       setSaved(next)
     },
-    [bar, saved],
+    [saved],
   )
 
   // Where a screen needs a signed-in user, or a guest, the address follows.
@@ -523,6 +544,20 @@ export function App() {
       root.style.removeProperty('scroll-padding-top')
     }
   }, [phone, barReady, route.name])
+
+  const changeBar = useCallback((next: Bar) => setBarState(withBar(next)), [])
+  const resetBar = () => saved && changeBar(saved)
+  const goTop = () => {
+    topAfterLoad.current = true
+    if (panelOpen.current) topOnClose.current = true
+    else toTop()
+  }
+  const onPanel = useCallback((open: boolean) => {
+    panelOpen.current = open
+    if (open || !topOnClose.current) return
+    topOnClose.current = false
+    toTop()
+  }, [])
 
   const header = <Header user={user} onSignOut={signOut} />
 
@@ -574,6 +609,9 @@ export function App() {
   }
 
   const standing: BarStanding = !user || !saved || !bar ? 'guest' : sameBar(bar, saved) ? 'saved' : 'changed'
+  const hidden =
+    signedInUser && hiding?.on && !viewedOnly ? { count: hiding.count, show: showHidden } : undefined
+  const noList = !list && (failed || barProblem !== null) // nothing came, and nothing will by itself
   const openId = route.name === 'post' ? route.id : null
   const openCard = openId ? list?.cards.find((card) => card.post_ids.includes(openId)) : undefined
 
@@ -585,24 +623,19 @@ export function App() {
         {bar && reference ? (
           <FilterBar
             bar={bar}
-            onChange={setBar}
+            onChange={changeBar}
             standing={standing}
-            onReset={() => saved && setBar(saved)}
+            onReset={resetBar}
             count={list ? list.count : null}
             error={barProblem}
             groups={reference.area_groups}
             names={names}
             phone={phone}
-            hidden={
-              signedInUser && hiding?.on && !viewedOnly
-                ? { count: hiding.count, show: showHidden, onShow: setShowHidden }
-                : undefined
-            }
+            hidden={hidden && { ...hidden, onShow: setShowHidden }}
             sort={sort}
             onSort={(next) => {
               setSort(next)
-              topAfterLoad.current = true
-              toTop()
+              goTop()
             }}
             viewed={
               signedInUser
@@ -610,22 +643,46 @@ export function App() {
                     on: viewedOnly,
                     onChange: (on) => {
                       setViewedChoice(on)
-                      topAfterLoad.current = true
-                      toTop()
+                      goTop()
                     },
                   }
                 : undefined
             }
+            showAll={
+              signedInUser && saved
+                ? {
+                    on: barState?.before != null,
+                    onChange: (on) => setBarState((state) => state && withShowAll(state, on)),
+                  }
+                : undefined
+            }
+            onPanel={onPanel}
           />
         ) : (
-          <div className="filterbar is-waiting" aria-hidden="true" />
+          <div className={`filterbar is-waiting${user ? ' is-user' : ''}`} aria-hidden="true" />
         )}
       </div>
       <main className="shell">
-        {failed && !list ? (
-          <p className="empty">לא הצלחנו לטעון את המודעות. בדקו שהאתר פועל ורעננו את הדף.</p>
-        ) : !list ? (
-          <Skeleton />
+        {phone && (
+          <ListLine
+            count={list ? list.count : null}
+            standing={standing}
+            viewedOnly={viewedOnly}
+            sort={sort}
+            hidden={hidden}
+            error={barProblem}
+            onReset={resetBar}
+          />
+        )}
+        <Crossfade ready={!!list || noList} cross={!!list && list.cards.length > 0} skeleton={<ListSkeleton />}>
+        {!list ? (
+          noList && (
+            <p className="empty">
+              {failed
+                ? 'לא הצלחנו לטעון את המודעות. בדקו שהאתר פועל ורעננו את הדף.'
+                : 'הסינון הזה לא תקין. תקנו אותו כדי לראות מודעות.'}
+            </p>
+          )
         ) : list.cards.length === 0 ? (
           <p className="empty">
             {viewedOnly
@@ -646,6 +703,7 @@ export function App() {
             {list.next < list.order.length && <div ref={sentinel} className="sentinel" aria-hidden="true" />}
           </>
         )}
+        </Crossfade>
       </main>
       {openId && <PostView id={openId} card={openCard} now={now} phone={phone} onClose={close} actions={postActions} />}
       {signedInUser && reference && reporting && (
@@ -668,16 +726,6 @@ export function App() {
 function toTop(behavior?: ScrollBehavior): void {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollTo({ top: 0, behavior: behavior ?? (still ? 'auto' : 'smooth') })
-}
-
-function Skeleton() {
-  return (
-    <div className="grid" aria-hidden="true">
-      {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="card skeleton" />
-      ))}
-    </div>
-  )
 }
 
 /** The relative times move on once a minute. */

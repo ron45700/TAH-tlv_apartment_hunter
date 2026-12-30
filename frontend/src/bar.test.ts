@@ -22,7 +22,10 @@ import {
   setEarliest,
   setRangeEnd,
   toggleAreas,
+  withBar,
   withOption,
+  withSaved,
+  withShowAll,
   type Bar,
 } from './bar'
 
@@ -220,5 +223,41 @@ describe('an invalid bar in words', () => {
       'הסינון לא תקין. חדר בדירת שותפים: בטווח, הערך הנמוך גבוה מהגבוה.',
     )
     expect(refusalWords(undefined)).toBe('הסינון לא תקין. בדקו את הערכים.')
+  })
+})
+
+describe('"הצגת הכל, בלי ההעדפות" (#557)', () => {
+  const mine: Bar = {
+    room: { ...emptyBar().room, enabled: true, areas: [3, 5], price_max: 4000, hide_women_only: true },
+    whole_apartment: { ...emptyBar().whole_apartment, enabled: false, price_max: 8000, hide_women_only: false },
+    include_sublets: false,
+  }
+
+  it('on: both kinds and sublets, no other value, each hide_women_only as it was', () => {
+    const { bar, before } = withShowAll(withBar(mine), true)
+    expect(bar.include_sublets).toBe(true)
+    expect(bar.room).toEqual({ ...emptyBar().room, enabled: true, hide_women_only: true })
+    expect(bar.whole_apartment).toEqual({ ...emptyBar().whole_apartment, enabled: true, hide_women_only: false })
+    expect(before).toBe(mine)
+  })
+
+  it('off: the bar as it was; pressed twice, still that one', () => {
+    const on = withShowAll(withShowAll(withBar(mine), true), true)
+    expect(withShowAll(on, false)).toEqual({ bar: mine, before: null })
+  })
+
+  it('a value changed while it is on turns it off and keeps what is on the screen', () => {
+    const on = withShowAll(withBar(mine), true)
+    const changed = { ...on.bar, include_sublets: false }
+    expect(withBar(changed)).toEqual({ bar: changed, before: null })
+    expect(withShowAll(withBar(changed), false).bar).toBe(changed)
+  })
+
+  it('preferences saved meanwhile: it goes back to the new ones if it stood on the old', () => {
+    const next = { ...mine, include_sublets: true }
+    const on = withShowAll(withBar(mine), true)
+    expect(withSaved(on, mine, next)).toEqual({ bar: on.bar, before: next })
+    expect(withSaved(withBar(mine), mine, next)).toEqual({ bar: next, before: null })
+    expect(withSaved(withBar(next), mine, mine).bar).toBe(next)
   })
 })

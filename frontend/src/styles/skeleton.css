@@ -1,0 +1,118 @@
+/* The loading skeletons (#560; components/Skeleton.tsx): grey shapes in the real slots of card.css and
+   post.css, so only the shapes themselves are here. */
+.g {
+  display: block;
+  flex: none;
+  border-radius: 7px;
+  background: #dde2e5;
+}
+
+.card .feats .g,
+.card .acts .g,
+.feats-open .g {
+  border-radius: 999px;
+}
+
+.skeleton .txt.clamp,
+.g-lines {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding-top: 5px;
+}
+
+.skeleton .loc {
+  padding-top: 5px;
+}
+
+.skeleton .stat {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+}
+
+.skeleton .g.car,
+.g.car-open {
+  background: #dde2e5;
+}
+
+.g.car-open {
+  border-radius: 0;
+}
+
+.bottombar .g {
+  border-radius: 10px;
+}
+
+.g-slot {
+  display: flex;
+  align-items: center;
+}
+
+.g-tier {
+  margin-bottom: 2px;
+}
+
+.xf-skeleton .row {
+  align-items: center;
+  height: 40px;
+}
+
+@media (max-width: 699.98px) {
+  .bottombar .g {
+    flex: 1;
+  }
+}
+
+/* the crossing: the two lie on each other for 450 ms */
+.xf {
+  position: relative;
+}
+
+.xf-skeleton.is-leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the opened post's sheet is a column with a sticky foot */
+.xf-post,
+.xf-post > * {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .xf-skeleton .g {
+    animation: g-pulse 1.1s ease-in-out infinite alternate;
+  }
+
+  .xf-skeleton.is-leaving {
+    animation: xf-out 450ms ease-out;
+  }
+
+  .xf-content.is-coming {
+    animation: xf-in 450ms ease-out;
+  }
+
+  @keyframes g-pulse {
+    to {
+      opacity: 0.45;
+    }
+  }
+
+  @keyframes xf-out {
+    from {
+      opacity: 1;
+    }
+  }
+
+  @keyframes xf-in {
+    from {
+      opacity: 0;
+    }
+  }
+}

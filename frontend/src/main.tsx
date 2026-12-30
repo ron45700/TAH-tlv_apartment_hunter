@@ -15,10 +15,12 @@ import './styles/base.css'
 import './styles/card.css'
 import './styles/post.css'
 import './styles/bar.css'
+import './styles/phonebar.css'
 import './styles/forms.css'
 import './styles/actions.css'
 import './styles/viewer.css'
 import './styles/admin.css'
+import './styles/skeleton.css'
 import { App } from './App'
 
 // Safari on the iPhone shows a control's pressed state (`:active`, #547) only on a page that listens

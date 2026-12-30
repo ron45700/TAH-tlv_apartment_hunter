@@ -77,6 +77,17 @@ button,
   box-shadow: inset 0 0 0 99px var(--press, rgb(14 116 144 / 0.12));
 }
 
+/* The same tint under a mouse (#553). Only where a real hover exists: a tap on a phone leaves nothing. */
+@media (hover: hover) {
+  :is(button, .btn, .btn-o, .pill, .menu a, .sortopt, .level, .rkind, .rtile):hover:not(
+      :disabled,
+      [aria-disabled='true'],
+      :has(:disabled)
+    ) {
+    box-shadow: inset 0 0 0 99px var(--press, rgb(14 116 144 / 0.12));
+  }
+}
+
 /* The one centred column: the header, the status line and the grid share its edges, so the logo
    sits at the content's left edge and nothing hugs one side of a wide screen (#347). */
 .shell {

@@ -823,7 +823,7 @@ background** (#342), a cool tint, distinct from the white filter bar under it. *
 with a round avatar (the username's first letter on a sky-to-teal gradient), the username and a chevron; on a phone the
 avatar and the chevron only. A guest's "התחבר" and "הירשם" are pills of the same height.
 
-**(ii) The filter bar, redesigned (round 9, the reviewer's proposal for #335).** *Amended by #543–#545 (2026-12-29): the bar also holds "סדר לפי" and, for a signed-in user, "רק נצפו", beside "הצגת מוסתרים"; on a phone one more thin row under the status row; the two choices are the tab's, never saved, and not part of what the bar sends as a profile. The order of 3.6 (e) works inside a tier by that choice.* Ron found round 8's bar unclear. Its
+**(ii) The filter bar, redesigned (round 9, the reviewer's proposal for #335).** *Amended by #543–#545 (2026-12-29): the bar also holds "סדר לפי" and, for a signed-in user, "רק נצפו", beside "הצגת מוסתרים"; on a phone one more thin row under the status row; the two choices are the tab's, never saved, and not part of what the bar sends as a profile. The order of 3.6 (e) works inside a tier by that choice.* *Amended by #554–#558 (round 59, 2026-12-30), on a phone only: one row of three parts, a panel from under the bar instead of the full-screen sheet, the count on a line above the cards, "הצגת הכל, בלי ההעדפות"; a tablet and a computer as described here.* Ron found round 8's bar unclear. Its
 two hard parts were the "option being edited" (one row of controls that silently edited whichever kind chip was last
 clicked) and two buttons about saving. The new bar removes both. Under the header, sticky as the list scrolls:
 
@@ -847,7 +847,8 @@ clicked) and two buttons about saving. The new bar removes both. Under the heade
   with the kind rows, labelled as on a desktop, and "הצגת 87 מודעות" at its foot. *Amended by #353 (round 13): the three
   switches stay on one row (a long label wraps inside its own switch), and the status line and "סינון (N)" make one dense
   row under them, about 90–100 px in all (built: 91 px at 390 × 844); a changed bar's words read "סינון זמני" on a phone,
-  the reset button beside them saying the rest.*
+  the reset button beside them saying the rest.* *Replaced by #554–#558 (round 59): 55 px, one row, "סוג חיפוש", "סינון (N)",
+  "סדר לפי".*
 - **How the bar's state is evaluated** (unchanged): it holds the profile's shape, the two `SearchOption`s and
   `include_sublets`; each list request sends it; the server builds a **transient `Profile`**, validated by `Profile`'s
   own rules and never stored, and passes it to `policy.evaluate`. "Changed" is the bar's state compared, field by field,

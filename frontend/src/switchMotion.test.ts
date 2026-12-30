@@ -13,8 +13,8 @@ describe('the knob', () => {
     const shapes = knobFrames({ left: 5, ...round }, 55, 40, 100).map((f) => [f.offset, f.scaleX * 40, f.scaleY * 40])
     expect(shapes.map((shape) => shape.map((n) => Math.round(n * 100) / 100))).toEqual([
       [0, 40, 40],
-      [0.4, 66, 30],
-      [0.7, 36, 43],
+      [0.43, 60, 32],
+      [0.74, 37, 42],
       [1, 40, 40],
     ])
   })

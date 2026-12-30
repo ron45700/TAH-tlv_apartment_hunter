@@ -10,8 +10,9 @@ import type { ReportableField } from '../types'
 export const NOTE_LIMIT = 500 // characters (#277)
 
 /** "פעולות" in the top bar of a phone's opened post (#550): pressed, it opens to its right, in the same
- *  row, and shows the buttons themselves; open, it is a chevron that closes it. The row stays open after a
- *  press on them, so what changed ("הסתר" to "בטל הסתרה") is seen; "דיווח" closes it. */
+ *  row, and shows the buttons themselves; open, it is a chevron that closes it, by the same motion turned
+ *  round (#553). The row stays open after a press on them, so what changed ("הסתר" to "בטל הסתרה") is
+ *  seen; "דיווח", a press outside, Escape and the post's scrolling close it. */
 export function ActionRow({
   onUnview,
   hide,
@@ -27,12 +28,19 @@ export function ActionRow({
   const toggle = useRef<HTMLButtonElement>(null)
   const rowId = useId()
   useDismiss(open, setOpen, box, toggle)
+  useEffect(() => {
+    const post = box.current?.closest('.sheet')
+    if (!open || !post) return
+    const close = () => setOpen(false)
+    post.addEventListener('scroll', close, { passive: true })
+    return () => post.removeEventListener('scroll', close)
+  }, [open])
   // a button that leaves the row, or closes it, hands the focus to the one that stays
   const keepFocus = () => toggle.current?.focus({ preventScroll: true })
   return (
     <div className={open ? 'actrow is-open' : 'actrow'} ref={box}>
-      {open && (
-        <div className="actrow-items" id={rowId} role="group" aria-label="פעולות">
+      <div className="actrow-window" id={rowId} inert={!open}>
+        <div className="actrow-items" role="group" aria-label="פעולות">
           {onUnview && (
             <button
               type="button"
@@ -63,18 +71,18 @@ export function ActionRow({
             דיווח
           </button>
         </div>
-      )}
+      </div>
       <button
         ref={toggle}
         type="button"
         className="btn-o btn-act actrow-toggle"
         aria-expanded={open}
-        aria-controls={open ? rowId : undefined}
+        aria-controls={rowId}
         aria-label={open ? 'סגירת הפעולות' : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        {!open && 'פעולות'}
         <span className="actrow-chev" aria-hidden="true" />
+        <span className="actrow-word">פעולות</span>
       </button>
     </div>
   )

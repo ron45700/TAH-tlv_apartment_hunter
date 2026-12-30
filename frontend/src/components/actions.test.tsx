@@ -31,10 +31,10 @@ describe('the report window', () => {
 })
 
 describe("the phone's row of actions", () => {
-  it('starts closed: the word "פעולות" and a chevron, no button of the row', () => {
+  it('starts closed: a chevron to the right of the word "פעולות", the row out of reach', () => {
     const markup = renderToStaticMarkup(<ActionRow onUnview={() => {}} onReport={() => {}} />)
     expect(markup).toContain('aria-expanded="false"')
-    expect(markup).toContain('>פעולות<span class="actrow-chev"')
-    expect(markup).not.toContain('דיווח')
+    expect(markup).toMatch(/class="actrow-chev"[^>]*><\/span><span class="actrow-word">פעולות</)
+    expect(markup).toMatch(/class="actrow-window"[^>]* inert=""/)
   })
 })

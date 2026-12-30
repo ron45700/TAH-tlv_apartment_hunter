@@ -3,6 +3,7 @@
 // "העדפה" or "חובה" (BASELINE.md §8); no glyph carries a state (#323).
 import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Level } from '../bar'
+import { useGlide } from './useGlide'
 import { KNOB_MS, TRACK_MS, knobFrames, type KnobStart } from '../switchMotion'
 
 interface Pressed extends KnobStart {
@@ -49,7 +50,7 @@ export function Switch({
       ),
       box.animate(
         { backgroundColor: [from.colour, getComputedStyle(box).backgroundColor] },
-        { duration: TRACK_MS, easing: 'ease-out' },
+        { duration: TRACK_MS, easing: 'ease-in-out' },
       ),
     ]
   }, [checked])
@@ -99,10 +100,12 @@ export function LevelSwitch({
   label: string
 }) {
   const name = useId()
+  const { row, pill } = useGlide(value)
   return (
-    <div className="levels" role="radiogroup" aria-label={`רמה: ${label}`}>
+    <div className="levels glide" ref={row} role="radiogroup" aria-label={`רמה: ${label}`}>
+      <span className="glide-pill" ref={pill} aria-hidden="true" />
       {(['preference', 'critical'] as const).map((level) => (
-        <label key={level} className={value === level ? 'level is-on' : 'level'}>
+        <label key={level} data-on={value === level} className={value === level ? 'level is-on' : 'level'}>
           <input type="radio" name={name} checked={value === level} onChange={() => onChange(level)} />
           {LEVEL_WORDS[level]}
         </label>

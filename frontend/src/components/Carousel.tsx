@@ -7,7 +7,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { photoPosition } from '../format'
 import type { Source } from '../types'
-import { enterViewer, indexFromScroll, leaveViewer } from '../viewer'
+import { enterBack, leaveBack } from '../backEntry'
+import { indexFromScroll } from '../viewer'
 import { PhotoViewer } from './PhotoViewer'
 
 interface Props {
@@ -35,14 +36,14 @@ export function Carousel({ photos, videos, variant, eager = false, source = 'fac
     wasOpen.current = viewerAt !== null
   }, [viewerAt])
   // a card that goes while its viewer is open leaves no history entry behind
-  useEffect(() => () => void leaveViewer(owner), [owner])
+  useEffect(() => () => void leaveBack(owner), [owner])
 
   const openViewer = () => {
-    enterViewer(owner, () => setViewerAt(null))
+    enterBack(owner, () => setViewerAt(null))
     setViewerAt(index)
   }
   const closeViewer = () => {
-    leaveViewer(owner)
+    leaveBack(owner)
     setViewerAt(null)
   }
 

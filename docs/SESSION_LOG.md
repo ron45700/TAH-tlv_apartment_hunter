@@ -8887,3 +8887,68 @@ Safari: which finger movements Safari hands to the page is its own. Also not che
 
 **Needs Ron.** The deploy (BACKLOG 22): the site's image only. Then the look on the iPhone listed there. This round's scratch
 copy of the store was deleted after the checks; round 57's (`tlv_hunter.2026-12-29T184546.site.sqlite3`) is still there.
+
+## 2026-12-30 — Round 59: phone polish, part 2 of 3 (#553–#560); round 58 found deployed
+
+**Round 58 is deployed** and Ron checked it on his iPhone (BACKLOG 22 closed); his corrections are #553. Front end only: no
+API, Python, schema, stored field or filter rule changed, no new dependency.
+
+**Built.**
+- *#553:* the switch's new shapes, times and easing; "פעולות" with its chevron at the right, its row opening and closing by
+  one reversible motion, closed by a scroll too; the tint under a real hover (`@media (hover: hover)`), and every other
+  `:hover` rule of the site moved under it.
+- *The phone's bar* (`components/PhoneBar.tsx`, `styles/phonebar.css`): the row, the strip of switches, the filter and sort
+  panels, the line above the cards (`listLine.ts`). `FilterBar.tsx` keeps the wide bar; the old sheet and its CSS are gone.
+- *#557:* `showAllBar`, `withShowAll`, `withBar`, `withSaved` in `bar.ts`; the bar it goes back to is kept with the tab's bar.
+- `backEntry.ts`: the one history entry of what lies over the list, for the panels and the photo viewer (moved out of
+  `viewer.ts`); opened again before a `history.back()` has ended, it waits.
+- `useGlide.ts` (#559), `usePresence.ts`, `components/Skeleton.tsx` with `styles/skeleton.css` (#560).
+
+**Verified.**
+- `npm test`: 161 passed (12 new: #557's rules, #558's line, the history entry with fast presses). `npm run build`: clean. The
+  image's build step (`frontend/` copied alone, `npm ci`, `npm run build`): passes. **The image itself was not built.** No
+  Python touched, so no pytest.
+- *Real Chromium (Playwright from a scratch folder) over `serve --copy`, as a guest and as a throwaway user on the scratch
+  copy, at 360x740 and 390x844 (touch), 834x1194 (touch) and 1440x900:*
+  - The bar on a phone is 55 px high (before: 137 signed in, 123 for a guest); three equal parts, 44 px; no sideways scroll
+    and no cut word in the bar, its strip, the tabs or the panel at 360 and 390.
+  - The panel: from the bar to the foot of the screen, the bar unmoved while it opens and while the list changes; Back closes
+    it at the same place in the list; after closing by the button one Back leaves the list; focus on the tab, kept inside,
+    back on the button; Escape, a press on the header, a press on the dimmed list; 7 and 8 fast presses; turned to a
+    tablet's width while open.
+  - "הצגת הכל": the request holds both kinds, sublets, no other value, `hide_women_only` as it was; off gives the first list
+    back; a kind switched off turns it off. A sort goes to the top; "רק נצפו" hides the sort part only; a hidden post is
+    counted, then shown.
+  - "פעולות" at 360: same speed both ways, each way of closing, fast presses. The switch's animations are 680 and 430 ms.
+    The tint shows under a mouse and does not stay after a tap on the iPad's size.
+  - The skeleton with answers held for 1.5 s, at the four sizes: the first cards, and the post's photo, price block and foot,
+    are at the same place before and after; none on a sort; a failure, a refused filter and an empty list show their message.
+  - Reduced motion: nothing runs; the panel and the pill are there at once (checked on the phones; the list on all sizes).
+  - Round 58's photo viewer at 390 and the report window at 360, 390 and 1440 again: pass.
+- *Found and fixed there:* the opened post's price block and sheet jumped by 58 and 70 px after the skeleton; the list
+  jumped under the wide bar on a tablet; a switch's name ran 6 px out of its place in the strip.
+
+**Not checked: needs a real iPhone.** Safari's edge swipe back with a panel open; the panel's height as Safari's address bar
+comes and goes and with the keyboard open; how the motions feel; that no tint stays after a tap in Safari. Also not checked: a
+screen reader, Firefox.
+
+**Differences from the preview.** Our switches are 38x22 in the panel (44x26 there). A kind's tab shows today's fields
+themselves, not a summary row per field. Under "הצגת הכל" the text about "women only" posts says "shown or hidden as now". In the
+line above the cards "לפי ההעדפות השמורות" stays beside a chosen order. The panel's "ההעדפות שלי" is a box of its own. The line and
+the cards start a few px lower or higher.
+
+**Decided by me.**
+- The strip closes when its button is pressed again or by Escape, not by a press outside. The two covered parts are out of
+  the keyboard's reach meanwhile.
+- "כללי" lists the kinds in the order of the tabs and says "סאבלט"; the strip keeps the bar's order and "גם סאבלט".
+- A press on the header while a panel is open only closes the panel. The filter panel and the sort share one history entry.
+- With a panel open the page behind keeps its height and does not scroll; a sort or "רק נצפו" goes to the top once it closes.
+- A kind that is off shows only the message, not its fields. "הצגת הכל" survives a reload, as the bar does; saving the
+  preferences meanwhile moves the bar it goes back to only if that one stood on the old preferences.
+- The words of "העדפה / חובה" have one weight, chosen or not, so the control keeps its width.
+- The "waiting" bar has about the real bar's height, so the skeleton does not move when the bar comes.
+
+**Noted, not touched.** At 360 px the source tag is cut on a closed card whose kind reads "חדר בדירת שותפים · סאבלט". It was so
+before this round.
+
+**Needs Ron.** The deploy (BACKLOG 24): the site's image only. Then the look on the iPhone listed there.

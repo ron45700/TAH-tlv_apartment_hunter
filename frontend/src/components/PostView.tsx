@@ -32,6 +32,7 @@ import type { CardData, Colour, Colours, PostData } from '../types'
 import { ActionRow } from './actions'
 import { Carousel } from './Carousel'
 import { hideOffer } from '../paging'
+import { Crossfade, PostSkeleton } from './Skeleton'
 import { COLOUR_WORDS, Fixed } from './Card'
 
 /** A signed-in user's writes on the opened post (build step 6); absent for a guest. */
@@ -153,7 +154,15 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
             <button className="close" type="button" onClick={onClose} aria-label="סגירה" />
           )}
         </div>
-        {post ? (
+        {failed !== null ? (
+          <p className="sheet-state" role="status">
+            {failed === 404
+              ? 'המודעה כבר לא מוצגת: היא הוסרה או עברה לארכיון.'
+              : 'לא הצלחנו לטעון את המודעה. נסו שוב.'}
+          </p>
+        ) : (
+          <Crossfade key={id} ready={post !== null} skeleton={<PostSkeleton tier={!!card?.tier_label} />} className="xf xf-post">
+            {!post ? null : (
           <Body
             post={post}
             card={card?.id === post.id ? card : undefined}
@@ -184,14 +193,8 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
               ) : null
             }
           />
-        ) : (
-          <p className="sheet-state">
-            {failed === 404
-              ? 'המודעה כבר לא מוצגת: היא הוסרה או עברה לארכיון.'
-              : failed !== null
-                ? 'לא הצלחנו לטעון את המודעה. נסו שוב.'
-                : 'טוען…'}
-          </p>
+            )}
+          </Crossfade>
         )}
       </div>
     </div>

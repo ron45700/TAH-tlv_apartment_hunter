@@ -479,6 +479,13 @@ price or the apartment's size, in either direction, a post with no value at the 
 tiers and no hidden cards, in their normal colours; the sort and "הצגת מוסתרים" are not offered while it is on. Both are
 the tab's, never saved, and cleared by signing in or out.
 
+**The bar on a phone** (#554–#558, 2026-12-30; under 700 px): one row of three parts. "סוג חיפוש" slides the three kind
+switches in over the other two. "סינון (N)" opens a panel from under the bar, with the tabs "כללי", "דירה שלמה", "חדר
+בשותפים" and "סאבלט", "רק נצפו" and "הצגת מוסתרים" under them, and "הצגת N מודעות" at its foot. "סדר לפי" opens its five
+options the same way. The count and what is in force are on a line above the cards. **"הצגת הכל, בלי ההעדפות"** (#557),
+signed-in users, in "כללי": a temporary filter with both kinds, sublets and no other value; each kind's "hide women only"
+stays as it was; off, the bar returns to what it was. It is never saved.
+
 **Hidden posts** (#464–#466, 2026-10-18; the record `HiddenPost` approved 2026-10-19, #468): a signed-in user can
 hide a post. It is a per-user record like the viewed one, never written on the post (invariant 12), not available to a
 guest, deleted with its post. **Hiding applies only while the bar shows the saved preferences**; in a temporary filter

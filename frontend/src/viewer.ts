@@ -1,6 +1,6 @@
 // The photo viewer's pure logic (DECISIONS #542): which photo a scroll offset shows, which photos
-// load, what a key does, and how the viewer's one history entry is entered and left. No DOM is read
-// here but `history` and `window` in the two history functions, which are only called from events.
+// load, what a key does, the zoom and the closing swipe. No DOM is read here. The viewer's one history
+// entry is `backEntry.ts`'s.
 
 /** The photo a scroll track shows: its offset (negative in a right-to-left track) over its width. */
 export function indexFromScroll(scrollLeft: number, width: number, total: number): number {
@@ -145,45 +145,4 @@ export function closesOnRelease(dy: number, speed: number, height: number): bool
 /** How dark the background stays (1 to 0.25) while the photo is dragged `dy` px. */
 export function darkness(dy: number, height: number): number {
   return Math.max(0.25, 1 - Math.abs(dy) / Math.max(1, height * 0.6))
-}
-
-// --- the viewer's history entry -------------------------------------------------------------------
-// Opening pushes one entry (same address), so the phone's Back closes the viewer and stays on the
-// list. Closing by the X, Escape or a click on the dark goes back through that entry, so none is left
-// behind. `route.ts` is not involved: it ignores a push to the current path, and its popstate only
-// re-reads a route that did not change.
-
-interface Entry {
-  owner: object
-  onPop: () => void
-}
-let active: Entry | null = null
-
-/** Opens the viewer's entry; `onPop` runs when the browser leaves it (Back). One viewer at a time. */
-export function enterViewer(owner: object, onPop: () => void): void {
-  if (active) return
-  history.pushState({ tlvViewer: true }, '')
-  active = { owner, onPop }
-}
-
-/** Closes the entry `owner` opened, if it is still open; false when it was already left. */
-export function leaveViewer(owner: object): boolean {
-  if (!active || active.owner !== owner) return false
-  active = null
-  history.back()
-  return true
-}
-
-/** Whether a viewer's entry is open (a test, and the card's guard). */
-export function viewerOpen(): boolean {
-  return active !== null
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', () => {
-    if (!active) return
-    const entry = active
-    active = null
-    entry.onPop()
-  })
 }

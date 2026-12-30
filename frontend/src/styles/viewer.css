@@ -65,11 +65,6 @@
   cursor: pointer;
 }
 
-.pv-close:hover,
-.pv-nav:hover {
-  background: rgb(60 68 80 / 0.95);
-}
-
 .pv-close:focus-visible,
 .pv-nav:focus-visible {
   outline: 3px solid #ffffff;
