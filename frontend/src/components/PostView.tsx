@@ -7,8 +7,8 @@
 // a post the list does not hold shows its own colours and no tier.
 //
 // Build step 6, signed-in only: opening the post marks its card viewed (#253, #276); "סימון כלא
-// נצפה", the "lied" flag and the "wrong classification" form sit in the foot on a desktop and in the
-// top bar's menu on a phone (3.7 (c) rows 31–33).
+// נצפה", "הסתר" and "דיווח" sit in the foot on a desktop and in the top bar's row on a phone (3.7 (c)
+// rows 31–33, #550). The report window itself is App's, the same one the closed card opens (#551).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError } from '../api'
 import {
@@ -28,21 +28,17 @@ import {
   type StatText,
   SOURCE_WORDS,
 } from '../format'
-import type { CardData, Colour, Colours, PostData, ReportableField } from '../types'
-import { ActionMenu, ReportForm, type MenuItem } from './actions'
+import type { CardData, Colour, Colours, PostData } from '../types'
+import { ActionRow } from './actions'
 import { Carousel } from './Carousel'
 import { hideOffer } from '../paging'
 import { COLOUR_WORDS, Fixed } from './Card'
 
 /** A signed-in user's writes on the opened post (build step 6); absent for a guest. */
 export interface PostActions {
-  reportFields: ReportableField[]
-  /** Open the report form at once: "סיווג שגוי" chosen on the closed card (3.7 (c) row 33). */
-  startReport: boolean
   onViewed: (postIds: string[], viewed: boolean) => void
-  onFlag: (id: string) => void
-  /** The report was stored; `removed` false: the post stays until the admin handles it. */
-  onReported: (removed: boolean) => void
+  /** "דיווח": opens the report window. */
+  onReport: (id: string) => void
   /** A write found the post no longer in a current card (409 "gone"). */
   onGone: () => void
   /** "הסתר" and "בטל הסתרה" (#464–#466, #468), offered as on the card. */
@@ -63,7 +59,6 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
   const [post, setPost] = useState<PostData | null>(null)
   const [failed, setFailed] = useState<number | null>(null)
   const [viewed, setViewed] = useState(false)
-  const [reporting, setReporting] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
   const latest = useRef(actions)
   latest.current = actions
@@ -94,7 +89,6 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
         latest.current?.onViewed(post.post_ids, true)
       })
       .catch(() => undefined) // the card simply stays unviewed (3.7 (i))
-    if (latest.current?.startReport) setReporting(true)
     return () => {
       live = false
     }
@@ -113,24 +107,16 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
       })
   }
 
-  const items: MenuItem[] = post
-    ? [
-        { label: 'המודעה משקרת', onSelect: () => actions?.onFlag(post.id) },
-        { label: 'דיווח על סיווג שגוי', onSelect: () => setReporting(true) },
-      ]
-    : []
   // "הסתר" / "בטל הסתרה" by the list's card (the opened post carries no tier): none for a post
   // opened by its own address, which has no card in the list.
   const listed = post && card?.id === post.id ? card : undefined
   const offer = actions && listed ? hideOffer(listed, viewed || listed.viewed === true) : null
-  const hideItems: MenuItem[] =
+  const hide =
     offer && post
-      ? [
-          offer === 'hide'
-            ? { label: 'הסתר', onSelect: () => actions?.onHide(post.id) }
-            : { label: 'בטל הסתרה', onSelect: () => actions?.onUnhide(post.id) },
-        ]
-      : []
+      ? offer === 'hide'
+        ? { label: 'הסתר', run: () => actions?.onHide(post.id) }
+        : { label: 'בטל הסתרה', run: () => actions?.onUnhide(post.id) }
+      : undefined
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -156,11 +142,10 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
                 חזרה
               </button>
               {actions && post && (
-                <ActionMenu
-                  label="פעולות"
-                  className="btn-o btn-act"
-                  placement="down"
-                  items={[...(viewed ? [{ label: 'סימון כלא נצפה', onSelect: unview }] : []), ...hideItems, ...items]}
+                <ActionRow
+                  onUnview={viewed ? unview : undefined}
+                  hide={hide}
+                  onReport={() => actions.onReport(post.id)}
                 />
               )}
             </>
@@ -182,12 +167,19 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
                       סימון כלא נצפה
                     </button>
                   )}
-                  {hideItems.map((item) => (
-                    <button key={item.label} type="button" className="btn quiet" onClick={item.onSelect}>
-                      {item.label}
+                  {hide && (
+                    <button type="button" className="btn quiet" onClick={hide.run}>
+                      {hide.label}
                     </button>
-                  ))}
-                  <ActionMenu label="דיווח" className="btn rep" items={items} />
+                  )}
+                  <button
+                    type="button"
+                    className="btn rep"
+                    aria-haspopup="dialog"
+                    onClick={() => actions.onReport(post.id)}
+                  >
+                    דיווח
+                  </button>
                 </div>
               ) : null
             }
@@ -202,28 +194,6 @@ export function PostView({ id, card, now, phone, onClose, actions }: Props) {
           </p>
         )}
       </div>
-      {reporting && post && actions && (
-        <ReportForm
-          fields={actions.reportFields}
-          onCancel={() => setReporting(false)}
-          onSend={(fields, note) =>
-            api
-              .report(post.id, fields, note)
-              .then((answer) => {
-                setReporting(false)
-                latest.current?.onReported(answer.removed)
-              })
-              .catch((error) => {
-                if (error instanceof ApiError && error.refusal === 'gone') {
-                  setReporting(false)
-                  latest.current?.onGone()
-                  return
-                }
-                throw error
-              })
-          }
-        />
-      )}
     </div>
   )
 }

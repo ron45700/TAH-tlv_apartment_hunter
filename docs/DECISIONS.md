@@ -2980,6 +2980,8 @@ classification" report on the shown post only. The writes are 3.7's and 3.8's; 3
 (`canonical_ids`, `shown_id`).
 *Ron approved the reviewer's recommendation. The reviewer's reason:* a fake apartment is fake in every publication of
 it; a classification error belongs to one post.
+*Amended by #551 (2026-12-30): the separate confirmation of a "lied" flag is gone; choosing it in the one report window
+and pressing send is the confirmation. What is written is unchanged.*
 
 ### 301 — "Derived" means never written on a post: the grouping is computed once for all users and held in memory
 **A clarification by Ron, not a change of #231**, and a requirement for 3.7's plan. "Derived at display time" means
@@ -3176,6 +3178,8 @@ Not only one photo: the closed card holds the carousel too.
 The closed card has a report button with the two reports, "lied" (#300) and "wrong classification" (#254). A guest does
 not see it (#307).
 *Ron's note on the mock (2026-10-12).* No reason recorded.
+*Amended by #551 (2026-12-30): the button opens one report window directly, with no menu, over the list; the post is not
+opened and not marked as viewed.*
 
 ### 329 — The sublet chip sits in the filter bar's top row (Ron's note on the mock, g)
 Beside "room in a shared flat" and "empty apartment"; it is the profile's one switch (#317). It is disabled, or clearly
@@ -4759,6 +4763,7 @@ the card changes. For everyone, guests included; Facebook and Yad2 cards alike; 
 Front end only: no API, Python, schema, field or filter change. Amends `PHASE_3.md` 3.7 (c) row 1 ("click enlarges" was
 the other options' text) and `BASELINE.md` ("The closed card", "Viewed posts"). *Approved by Ron, round 56 (2026-12-29).*
 *Amended by #546 (2026-12-29): custom zoom on touch screens is built.*
+*Amended by #549 (2026-12-30): on a touch screen a vertical swipe at 1x closes it too.*
 
 ### 543 — "סדר לפי": the list's order inside a tier, for everyone
 
@@ -4821,6 +4826,55 @@ photo changes, when the phone is turned and when the viewer closes; a pinch, a d
 (a touch on the dark never closes it; a mouse click there still does), and Back and the X close it at any zoom. The
 computer's viewer is unchanged (touch pointers only). No new dependency: `usePinchZoom.ts` over pointer events, the math
 in `viewer.ts`. *Approved by Ron, round 57.*
+*Amended by #549 (2026-12-30): at 1x a one-finger vertical drag may close the viewer; a pinch and any drag of an enlarged
+photo still never do.*
+
+### 547 — No tap highlight; a gentle pressed state
+
+Safari's dark rectangle over a pressed control is off on the whole site, the admin's pages included. Buttons and pills
+show a light tint in the site's colours while pressed instead (teal; a filled button darkens; the report's is rose), with
+no change of size. The keyboard's focus ring stays. The slight blur near the iPhone's clock is not in our code and Ron
+accepts it. *Approved by Ron, round 58 (2026-12-30).*
+
+### 548 — The switch's knob squashes as it travels
+
+Every on/off switch of the site. For a 40 px knob: 40x40 at rest, 66x30 at 40% of the time, 36x43 just past the target at
+70%, 40x40 at the end; scaled to each switch's size. 500 ms, ease-out; the track's colour over 300 ms. The knob stays
+inside the track and centred in its height, right to left too. **It moves only after the user presses it:** not on the
+first render, and not when the value changes by itself (the reset button), where the switch now simply shows its new state.
+Fast presses always end in the right state. The real checkbox and its accessibility are unchanged; with reduced motion
+nothing moves. *Approved by Ron, round 58.*
+
+### 549 — The photo viewer closes by a vertical swipe
+
+Touch only, amends #542 and #546. At 1x one finger dragging mostly up or down moves the photo and fades the dark behind it;
+past a threshold (or a quick flick) the viewer closes, else the photo springs back. A sideways swipe still turns the photo,
+a drag of an enlarged photo only moves it, and touches that had a second finger never close it. It closes by the same path
+as the X, so no history entry is left, and the closing touch presses nothing in the list. *Approved by Ron, round 58.*
+
+### 550 — The opened post's actions on a phone open as a row, not a menu
+
+"פעולות" has a chevron pointing right. Pressed, it opens to the right in the same top row and shows the buttons themselves;
+from right to left: "סימון כלא נצפה", "הסתר" (or "בטל הסתרה"), "דיווח", each only when offered as before. Open, the button
+is a chevron alone that closes the row. It fits beside "חזרה" at 360 px. The computer keeps its row at the foot of the post.
+Amends `PHASE_3.md` 3.7 (c) rows 31–33 and #468's "in the top bar's menu". *Approved by Ron, round 58.*
+
+### 551 — One report window for both reports, everywhere
+
+"דיווח", on the closed card and in the opened post, phone and computer, opens "דיווח על המודעה" directly: two choices,
+"המודעה משקרת" and "סיווג שגוי" (which then shows the fields and the note), and one send button, disabled while sending.
+With nothing chosen, or "סיווג שגוי" with no field, it says so and sends nothing. The separate confirmation of "המודעה
+משקרת" is gone: choosing it and sending is the confirmation. **From a closed card the window opens over the list: the post is
+not opened and not marked as viewed.** What each report does on the server is unchanged (#300, #254, #277), and so are the
+retry of a partial flag, the "gone" case and the notices; a guest has no report button. Amends #300 and #328.
+*Approved by Ron, round 58.*
+
+### 552 — The October design demos are rejected; the current design is improved instead
+
+Rounds 52 and 53's directions (A to E) are not built; Ron improves the current design step by step (rounds 58 to 60).
+**Standing rule, kept from BACKLOG 17:** any later change of the card keeps the photo viewer (#542, #546, #549: the card's
+photo opens it and it marks nothing as viewed), "סדר לפי" and "רק נצפו" (#543, #544), and a viewed card drawn unfaded in
+"רק נצפו". *Ron, round 58.*
 
 ---
 

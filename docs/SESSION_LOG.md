@@ -8827,3 +8827,63 @@ convenient). A "BACKLOG 19" question no longer applies: it was closed in round 5
 - Verified: `npm test` 135, `tsc`, `npm run build`, ruff check and format, `test_policy_sort.py` + `test_web_list_choices.py` 36.
 - Left behind: scratch folder `scratchpad/imgbuild` (an `rm -rf` was refused by the safety check; not retried). BACKLOG 21
   stays the deploy item.
+
+## 2026-12-30 — Round 58: phone polish, part 1 of 3 (#547–#552); round 57 found deployed
+
+**Context.** Ron deployed round 57 and found no bug: BACKLOG 21 closed (he still judges the size sort). He rejected the
+October design demos: BACKLOG 17 closed, its rule kept as a standing one (#552). Front end only: no API, Python, schema,
+field, filter or dependency change.
+
+**Built.**
+- *Pressed controls (#547):* `base.css` (the tap highlight off, inherited; one pressed rule with a tint per kind of button),
+  `main.tsx` (an empty touch listener: Safari shows `:active` only on a page that has one).
+- *The switch (#548):* `switchMotion.ts` (the four frames, pure), `controls.tsx` (`Switch` measures the knob and plays them),
+  `bar.css` (the knob is an element, the old transitions gone).
+- *The viewer (#549):* `viewer.ts` (`dragAxis`, `closesOnRelease`, `darkness`), `usePinchZoom.ts`, `PhotoViewer.tsx`, `viewer.css`.
+- *The phone's actions (#550):* `ActionRow` in `actions.tsx`, `PostView.tsx`; the old `ActionMenu` removed.
+- *The report window (#551):* `ReportWindow` in `actions.tsx`, held by `App.tsx` for the card and the opened post alike;
+  `ConfirmFlag` and `ReportForm` removed.
+
+**Verified.**
+- `npm test`: 149 passed (14 new: the knob's shapes and that it never leaves the track, from any mid-way position; the
+  swipe's rules; the window's first state and what stops a send). `npm run build`: clean. The image's build step:
+  `frontend/` copied alone to a scratch folder, `npm ci` and `npm run build`: passes. **The image itself was not built.**
+  No Python touched, so no pytest.
+- *Real Chromium (Playwright from a scratch folder) over `serve --copy`, port 8012, signed in as a throwaway `scratch_user`
+  on the scratch copy, at 360x740 and 390x844 (touch), 834x1194 (touch) and 1440x900:*
+  - Switches: every one in the bar and on the preferences page at the four sizes, and in the filter panel at 390 and 1440,
+    both ways: the given shapes at 200 and 350 ms, inside the track and centred at every 10 ms (bar and preferences); 2, 5
+    and 8 fast presses end right; no motion on the first render, by the reset button, or with reduced motion.
+  - Viewer, at 360, 390 (a guest) and the iPad's size, real touch events: closes up, down and by a flick; a short drag and
+    one brought back spring back; a sideways swipe turns the photo; a two-finger drag, a second finger in the middle of a
+    drag, and drags at 3x never close it; after a double tap back to 1x it closes; no click reached the list, which did not
+    move; no history entry left; no write.
+  - The actions row at 360 and 390: with and without each button; the longest set leaves 7 px beside "חזרה" at 360; no
+    sideways scroll, the bar's height unchanged; closed by the chevron, Escape and a press outside; a guest has none.
+  - Reports, from the card and from the opened post, at the four sizes: nothing chosen and no field send nothing;
+    disabled while sending; a real report and a real flag on the copy, each once on the right post, the card leaves; "gone",
+    a partial flag, a failed one and "already reported" with answers made by the test; the partial flag's retry sends the
+    remaining post. **From a card no viewed request was sent in any run.**
+- *Found and fixed there:* a notice still on the screen covered the window's send button on a phone (notices now lie
+  under the window); at 360 px the longest row of actions left no gap.
+
+**Not checked: needs a real iPhone.** That the dark tap rectangle is gone and the pressed tint shows under a finger
+(Chromium's synthetic touches never set the pressed state; it was seen under a mouse press only). The vertical swipe in
+Safari: which finger movements Safari hands to the page is its own. Also not checked: a screen reader, Firefox.
+
+**Decided by me.**
+- The pressed state is a tint only, no shrinking. It covers buttons, pills, the link buttons and the report's choices, not a
+  press on the card itself.
+- The switch's motion is played by script, not CSS, so it starts from where the knob is when pressed again on the way.
+  When the value changes by itself the switch does not move at all (it used to slide for 150 ms).
+- "Dims the background" is built as the dark fading, so the list shows through. The threshold: 16% of the screen's height,
+  at most 130 px, or a flick of 36 px; a finger on its way back stays. The photo slides out for 180 ms before the viewer goes.
+- The open row's chevron points left. The row stays open after "סימון כלא נצפה" and "הסתר", so the change is seen; "דיווח",
+  Escape and a press outside close it. Under 380 px its buttons are slightly smaller.
+- On a phone the window is a sheet from the bottom that grows to the screen when the fields show; what was picked is kept
+  when switching between the choices; the page behind does not scroll. A failed flag closes the window and offers the retry
+  in the notice, as before; a refused report stays in the window, as before.
+- The phone's Back over an opened post closes the window with the post. A late answer closes only its own post.
+
+**Needs Ron.** The deploy (BACKLOG 22): the site's image only. Then the look on the iPhone listed there. This round's scratch
+copy of the store was deleted after the checks; round 57's (`tlv_hunter.2026-12-29T184546.site.sqlite3`) is still there.

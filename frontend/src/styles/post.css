@@ -72,6 +72,7 @@
 
 .back {
   position: relative;
+  flex: none;
   margin-inline-end: auto;
   min-height: 40px;
   padding: 0 22px 0 8px;

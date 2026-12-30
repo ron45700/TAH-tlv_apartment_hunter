@@ -59,7 +59,7 @@ function card(whatsapp: string | null, viewed?: boolean): CardData {
   }
 }
 
-const signedIn: CardActions = { onFlag: () => {}, onReport: () => {}, onHide: () => {}, onUnhide: () => {} }
+const signedIn: CardActions = { onReport: () => {}, onHide: () => {}, onUnhide: () => {} }
 
 function acts(markup: string): string {
   const found = /<div class="acts">(.*?)<\/div><span class="reposts"/.exec(markup)
@@ -95,7 +95,7 @@ describe('build step 6: the report button and the viewed state', () => {
     )
     expect(buttons(markup)).toEqual(['btn-fb', 'btn-wa', 'btn-rep'])
     expect(acts(markup)).toContain('>דיווח<')
-    expect(acts(markup)).toContain('aria-haspopup="menu"')
+    expect(acts(markup)).toContain('aria-haspopup="dialog"')
   })
 
   it('packs the report button beside Facebook when there is no WhatsApp', () => {

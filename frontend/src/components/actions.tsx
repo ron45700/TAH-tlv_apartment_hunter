@@ -1,65 +1,81 @@
-// A signed-in user's actions on a post (PHASE_3.md 3.7 (c) rows 31–33, (i); build step 6): the
-// report button's small menu (#328, #338), the confirmation before "המודעה משקרת" (#300), the "wrong
-// classification" form (#254, #277: the fields as Hebrew labels, a note of up to 500 characters),
-// and the notice that says, in words, what a write did (#330 point 21). Colour plus words only
-// (#323): no glyphs.
+// A signed-in user's actions on a post (PHASE_3.md 3.7 (c) rows 31–33, (i); build step 6): the one
+// report window of both kinds, "המודעה משקרת" (#300) and "סיווג שגוי" (#254, #277: the fields as
+// Hebrew labels, a note of up to 500 characters), opened by "דיווח" everywhere (#551); the phone's
+// row of actions in the opened post's top bar (#550); and the notice that says, in words, what a
+// write did (#330 point 21). Colour plus words only (#323): no glyphs.
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ApiError } from '../api'
 import type { ReportableField } from '../types'
 
 export const NOTE_LIMIT = 500 // characters (#277)
 
-export interface MenuItem {
-  label: string
-  onSelect: () => void
-}
-
-/** A button and its small menu: on the card the outlined "דיווח" (#338), opening upward; in the
- *  opened post the same; on a phone's opened post the top bar's "פעולות", opening downward. */
-export function ActionMenu({
-  label,
-  items,
-  className,
-  placement = 'up',
+/** "פעולות" in the top bar of a phone's opened post (#550): pressed, it opens to its right, in the same
+ *  row, and shows the buttons themselves; open, it is a chevron that closes it. The row stays open after a
+ *  press on them, so what changed ("הסתר" to "בטל הסתרה") is seen; "דיווח" closes it. */
+export function ActionRow({
+  onUnview,
+  hide,
+  onReport,
 }: {
-  label: string
-  items: MenuItem[]
-  className: string
-  placement?: 'up' | 'down'
+  /** Absent: not offered. */
+  onUnview?: () => void
+  hide?: { label: string; run: () => void }
+  onReport: () => void
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  useDismiss(open, setOpen, box, button)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const rowId = useId()
+  useDismiss(open, setOpen, box, toggle)
+  // a button that leaves the row, or closes it, hands the focus to the one that stays
+  const keepFocus = () => toggle.current?.focus({ preventScroll: true })
   return (
-    <div className="actmenu" ref={box}>
-      <button
-        ref={button}
-        type="button"
-        className={className}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {label}
-      </button>
+    <div className={open ? 'actrow is-open' : 'actrow'} ref={box}>
       {open && (
-        <div className={`actmenu-list is-${placement}`} role="menu">
-          {items.map((item) => (
+        <div className="actrow-items" id={rowId} role="group" aria-label="פעולות">
+          {onUnview && (
             <button
-              key={item.label}
               type="button"
-              role="menuitem"
+              className="btn-o btn-act"
               onClick={() => {
-                setOpen(false)
-                item.onSelect()
+                keepFocus()
+                onUnview()
               }}
             >
-              {item.label}
+              סימון כלא נצפה
             </button>
-          ))}
+          )}
+          {hide && (
+            <button type="button" className="btn-o btn-act" onClick={hide.run}>
+              {hide.label}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-o btn-act btn-rep"
+            aria-haspopup="dialog"
+            onClick={() => {
+              keepFocus()
+              setOpen(false)
+              onReport()
+            }}
+          >
+            דיווח
+          </button>
         </div>
       )}
+      <button
+        ref={toggle}
+        type="button"
+        className="btn-o btn-act actrow-toggle"
+        aria-expanded={open}
+        aria-controls={open ? rowId : undefined}
+        aria-label={open ? 'סגירת הפעולות' : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {!open && 'פעולות'}
+        <span className="actrow-chev" aria-hidden="true" />
+      </button>
     </div>
   )
 }
@@ -98,19 +114,20 @@ function Modal({
   label,
   onCancel,
   children,
-  wide = false,
 }: {
   label: string
   onCancel: () => void
   children: ReactNode
-  wide?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const cancel = useRef(onCancel)
   cancel.current = onCancel
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    // the heading stays in view: focusing a button at the foot must not scroll the box
+    // the page behind does not scroll; an opened post under the window has locked it already
+    const alreadyLocked = document.body.classList.contains('locked')
+    document.body.classList.add('locked')
+    // the heading stays in view: focusing a control must not scroll the box
     box.current?.querySelector<HTMLElement>('[data-initial]')?.focus({ preventScroll: true })
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -120,122 +137,152 @@ function Modal({
     document.addEventListener('keydown', onKey, true)
     return () => {
       document.removeEventListener('keydown', onKey, true)
-      previous?.focus?.()
+      if (!alreadyLocked) document.body.classList.remove('locked')
+      previous?.focus?.({ preventScroll: true })
     }
   }, [])
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-label={label}>
       <div className="modal-backdrop" onClick={onCancel} aria-hidden="true" />
-      <div className={wide ? 'modal-box is-wide' : 'modal-box'} ref={box}>
+      <div className="modal-box" ref={box}>
         {children}
       </div>
     </div>
   )
 }
 
-/** The confirmation before a "lied" flag (3.7 (c) row 32). */
-export function ConfirmFlag({
-  busy,
-  onConfirm,
-  onCancel,
-}: {
-  busy: boolean
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  return (
-    <Modal label="סימון המודעה כמשקרת" onCancel={onCancel}>
-      <h2 className="modal-title">לסמן שהמודעה משקרת?</h2>
-      <p className="modal-text">
-        המודעה תוסר מהרשימה של כל המשתמשים ותעבור לבדיקת המנהל. אם היא פורסמה כמה פעמים, כל הפרסומים שלה יסומנו.
-      </p>
-      <div className="modal-actions">
-        <button type="button" className="btn danger" onClick={onConfirm} disabled={busy}>
-          {busy ? 'מסמן…' : 'כן, המודעה משקרת'}
-        </button>
-        <button type="button" className="btn" onClick={onCancel} data-initial>
-          ביטול
-        </button>
-      </div>
-    </Modal>
-  )
+export type ReportKind = 'lied' | 'misclassified'
+
+const REPORT_KINDS: { kind: ReportKind; name: string; about: string }[] = [
+  {
+    kind: 'lied',
+    name: 'המודעה משקרת',
+    about: 'המודעה תוסר מהרשימה של כל המשתמשים ותעבור לבדיקת המנהל. אם היא פורסמה כמה פעמים, כל הפרסומים שלה יסומנו.',
+  },
+  {
+    kind: 'misclassified',
+    name: 'סיווג שגוי',
+    about: 'פרט במודעה מוצג לא נכון. המודעה תוסר מהרשימה עד שהמנהל יבדוק ויתקן אותה.',
+  },
+]
+
+/** Why a report cannot be sent yet, in words; null when it can. */
+export function reportMissing(kind: ReportKind | null, picked: readonly string[]): string | null {
+  if (kind === null) return 'בחרו על מה לדווח: המודעה משקרת או סיווג שגוי.'
+  if (kind === 'misclassified' && !picked.length) return 'בחרו לפחות פרט אחד שסווג לא נכון.'
+  return null
 }
 
-/** The "wrong classification" form (3.7 (c) row 33): one or more fields and an optional note. */
-export function ReportForm({
+/** The one report window (#551). Choosing "המודעה משקרת" and sending is its confirmation; "סיווג שגוי"
+ *  shows the fields, one or more, and an optional note. */
+export function ReportWindow({
   fields,
-  onSend,
+  onLied,
+  onMisclassified,
   onCancel,
 }: {
   fields: ReportableField[]
-  onSend: (fields: string[], note: string | null) => Promise<void>
+  onLied: () => Promise<void>
+  onMisclassified: (fields: string[], note: string | null) => Promise<void>
   onCancel: () => void
 }) {
+  const [kind, setKind] = useState<ReportKind | null>(null)
   const [picked, setPicked] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const noteId = useId()
-  const toggle = (field: string) =>
-    setPicked((current) => (current.includes(field) ? current.filter((f) => f !== field) : [...current, field]))
-  const send = () => {
-    if (!picked.length) {
-      setProblem('בחרו לפחות פרט אחד שסווג לא נכון.')
-      return
-    }
-    setBusy(true)
+  const id = useId()
+  const choose = (next: ReportKind) => {
+    setKind(next)
     setProblem(null)
+  }
+  const toggle = (field: string) => {
+    setPicked((current) => (current.includes(field) ? current.filter((f) => f !== field) : [...current, field]))
+    setProblem(null)
+  }
+  const send = () => {
+    const missing = reportMissing(kind, picked)
+    setProblem(missing)
+    if (missing !== null || busy) return
+    setBusy(true)
     const inOrder = fields.map((f) => f.field).filter((f) => picked.includes(f))
-    onSend(inOrder, note.trim() ? note.trim() : null)
-      .catch((error) => setProblem(reportProblem(error)))
-      .finally(() => setBusy(false))
+    const sent = kind === 'lied' ? onLied() : onMisclassified(inOrder, note.trim() ? note.trim() : null)
+    sent.catch((error) => setProblem(reportProblem(error))).finally(() => setBusy(false))
   }
   return (
-    <Modal label="דיווח על סיווג שגוי" onCancel={onCancel} wide>
-      <h2 className="modal-title">דיווח על סיווג שגוי</h2>
-      <p className="modal-text">סמנו מה סווג לא נכון. המודעה תוסר מהרשימה עד שהמנהל יבדוק ויתקן אותה.</p>
-      <fieldset className="report-fields">
-        <legend>מה לא נכון?</legend>
-        <div className="rtiles">
-          {fields.map(({ field, label }) => (
-            <label key={field} className={picked.includes(field) ? 'rtile is-picked' : 'rtile'}>
-              <input
-                type="checkbox"
-                name={`report-${field}`}
-                checked={picked.includes(field)}
-                onChange={() => toggle(field)}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="report-note">
-        <label htmlFor={noteId}>הערה (לא חובה)</label>
-        <textarea
-          id={noteId}
-          name="report-note"
-          dir="auto"
-          rows={3}
-          maxLength={NOTE_LIMIT}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="למשל: המחיר במודעה הוא לחדר, לא לדירה"
-        />
-        <span className="report-count">
-          {note.length}/{NOTE_LIMIT}
-        </span>
+    <Modal label="דיווח על המודעה" onCancel={onCancel}>
+      <h2 className="modal-title">דיווח על המודעה</h2>
+      <div className="rkinds" role="radiogroup" aria-label="סוג הדיווח">
+        {REPORT_KINDS.map((each, i) => (
+          <label key={each.kind} className={kind === each.kind ? 'rkind is-picked' : 'rkind'}>
+            <input
+              type="radio"
+              name={`${id}-kind`}
+              value={each.kind}
+              checked={kind === each.kind}
+              disabled={busy}
+              aria-describedby={`${id}-${each.kind}`}
+              onChange={() => choose(each.kind)}
+              data-initial={i === 0 ? true : undefined}
+            />
+            <span className="rkind-name">{each.name}</span>
+            <span className="rkind-about" id={`${id}-${each.kind}`}>
+              {each.about}
+            </span>
+          </label>
+        ))}
       </div>
-      {problem && (
-        <p className="formerror" role="alert">
-          {problem}
-        </p>
+      {kind === 'misclassified' && (
+        <>
+          <fieldset className="report-fields" disabled={busy}>
+            <legend>מה לא נכון?</legend>
+            <div className="rtiles">
+              {fields.map(({ field, label }) => (
+                <label key={field} className={picked.includes(field) ? 'rtile is-picked' : 'rtile'}>
+                  <input
+                    type="checkbox"
+                    name={`report-${field}`}
+                    checked={picked.includes(field)}
+                    onChange={() => toggle(field)}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="report-note">
+            <label htmlFor={`${id}-note`}>הערה (לא חובה)</label>
+            <textarea
+              id={`${id}-note`}
+              name="report-note"
+              dir="auto"
+              rows={3}
+              maxLength={NOTE_LIMIT}
+              value={note}
+              disabled={busy}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="למשל: המחיר במודעה הוא לחדר, לא לדירה"
+            />
+            <span className="report-count">
+              {note.length}/{NOTE_LIMIT}
+            </span>
+          </div>
+        </>
       )}
       <div className="modal-actions">
+        {problem && (
+          <p className="formerror" role="alert">
+            {problem}
+          </p>
+        )}
         <button type="button" className="btn danger" onClick={send} disabled={busy}>
-          {busy ? 'שולח…' : picked.length ? `שליחת הדיווח (${picked.length})` : 'שליחת הדיווח'}
+          {busy
+            ? 'שולח…'
+            : kind === 'misclassified' && picked.length
+              ? `שליחת הדיווח (${picked.length})`
+              : 'שליחת הדיווח'}
         </button>
-        <button type="button" className="btn" onClick={onCancel} data-initial>
+        <button type="button" className="btn" onClick={onCancel}>
           ביטול
         </button>
       </div>

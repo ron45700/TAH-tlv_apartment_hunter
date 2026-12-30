@@ -10,15 +10,16 @@
 //
 // Build step 6 (3.7 (i)), signed-in only: viewed cards are faded and listed after the unviewed (the
 // server's order, #62); an opened post marks its card viewed at once, and when the post closes the
-// card takes its place below the unviewed ones (Ron, 2026-10-18). A "lied" flag asks first; a flag or a
-// report says in words what it did (a partial flag offers a retry, #330 point 21) and the list
-// reloads, so the card leaves it. A write on a post removed meanwhile (409) says so and reloads.
+// card takes its place below the unviewed ones (Ron, 2026-10-18). Both reports are sent from one window,
+// over the list or the opened post alike (#551); a flag or a report says in words what it did (a partial
+// flag offers a retry, #330 point 21) and the card leaves the list. A write on a post removed meanwhile
+// (409) says so.
 //
 // 3.8: the admin's pages under /admin (screens/admin/), behind the same header.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from './api'
 import { barHeldCount, barOf, currentBar, emptyBar, refusalWords, sameBar, type Bar } from './bar'
-import { ConfirmFlag, NoticeBar, type Notice } from './components/actions'
+import { NoticeBar, ReportWindow, type Notice } from './components/actions'
 import { BackToTop } from './components/BackToTop'
 import { Card, type CardActions } from './components/Card'
 import { FilterBar, type BarStanding } from './components/FilterBar'
@@ -103,9 +104,8 @@ export function App() {
   const [barProblem, setBarProblem] = useState<string | null>(null)
   const [reloads, setReloads] = useState(0)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [flagging, setFlagging] = useState<string | null>(null)
-  const [flagBusy, setFlagBusy] = useState(false)
-  const [reportFor, setReportFor] = useState<string | null>(null)
+  // the post whose report window is open (#551)
+  const [reporting, setReporting] = useState<string | null>(null)
   // Hiding (#464–#466, #468): the server says whether the bar is on the saved preferences.
   const [showHidden, setShowHidden] = useState(storedShowHidden)
   const [hiding, setHiding] = useState<{ on: boolean; count: number } | null>(null)
@@ -250,7 +250,6 @@ export function App() {
   // A post opened from the list closes back to it, as the browser's back does; a post opened by its
   // own address goes to the list.
   const close = useCallback(() => {
-    setReportFor(null)
     if (openedFromList.current) {
       openedFromList.current = false
       history.back()
@@ -300,6 +299,18 @@ export function App() {
   const removeCard = useCallback((id: string) => setList((current) => current && withoutCard(current, id)), [])
   const dismissNotice = useCallback(() => setNotice(null), [])
   const openPostId = route.name === 'post' ? route.id : null
+  // the window belongs to the page it was opened on: the phone's Back closes it with the post
+  useEffect(() => setReporting(null), [route])
+  // an answer that comes late closes only its own window and its own post
+  const reportOver = useCallback((id: string) => setReporting((current) => (current === id ? null : current)), [])
+  const openPostNow = useRef(openPostId)
+  openPostNow.current = openPostId
+  const closeReported = useCallback(
+    (from: string | null) => {
+      if (from !== null && openPostNow.current === from) close()
+    },
+    [close],
+  )
 
   const flagDone = useCallback(
     (answer: FlagAnswer, retry: (id: string) => void) => {
@@ -316,31 +327,53 @@ export function App() {
   )
 
   const runFlag = useCallback(
-    (id: string) => {
-      setFlagBusy(true)
+    (id: string): Promise<void> => {
       setNotice(null)
-      api
+      return api
         .flag(id)
         .then((answer) => {
           flagDone(answer, runFlag)
           if (answer.flagged > 0) removeCard(id)
-          if (openPostId) close()
+          closeReported(openPostId)
         })
         .catch((error) => {
           if (error instanceof ApiError && error.refusal === 'gone') {
             setNotice({ text: 'המודעה כבר הוסרה מהרשימה בינתיים.' })
             removeCard(id)
-            if (openPostId) close()
+            closeReported(openPostId)
           } else {
             setNotice({ text: 'הסימון לא נשמר. בדקו את החיבור ונסו שוב.', retry: { label: 'נסו שוב', run: () => runFlag(id) } })
           }
         })
-        .finally(() => {
-          setFlagBusy(false)
-          setFlagging(null)
-        })
+        .finally(() => reportOver(id))
     },
-    [close, flagDone, openPostId, removeCard],
+    [closeReported, flagDone, openPostId, removeCard, reportOver],
+  )
+
+  // A "wrong classification" report: a refusal the user can answer stays in the window, in words.
+  const runReport = useCallback(
+    (id: string, fields: string[], note: string | null): Promise<void> =>
+      api
+        .report(id, fields, note)
+        .then((answer) => {
+          reportOver(id)
+          setNotice({
+            text: answer.removed
+              ? 'הדיווח נשלח. המודעה הוסרה מהרשימה עד שהמנהל יבדוק אותה.'
+              : 'הדיווח נשמר. המודעה עדיין ברשימה, והמנהל יטפל בה.',
+          })
+          if (!answer.removed) return
+          removeCard(id)
+          closeReported(openPostId)
+        })
+        .catch((error) => {
+          if (!(error instanceof ApiError && error.refusal === 'gone')) throw error
+          reportOver(id)
+          setNotice({ text: 'המודעה כבר הוסרה מהרשימה בינתיים.' })
+          removeCard(id)
+          closeReported(openPostId)
+        }),
+    [closeReported, openPostId, removeCard, reportOver],
   )
 
   const markList = useCallback((postIds: string[], viewed: boolean) => {
@@ -408,33 +441,18 @@ export function App() {
     () =>
       signedInUser
         ? {
-            onFlag: (id) => setFlagging(id),
-            onReport: (id) => {
-              setReportFor(id)
-              open(id)
-            },
+            onReport: setReporting,
             onHide: hideCard,
             onUnhide: (id) => unhideCard(id),
           }
         : undefined,
-    [signedInUser, open, hideCard, unhideCard],
+    [signedInUser, hideCard, unhideCard],
   )
   const postActions: PostActions | undefined =
     signedInUser && reference
       ? {
-          reportFields: reference.reportable_fields,
-          startReport: reportFor !== null && reportFor === openPostId,
           onViewed: markList,
-          onFlag: (id) => setFlagging(id),
-          onReported: (removed) => {
-            setNotice({
-              text: removed
-                ? 'הדיווח נשלח. המודעה הוסרה מהרשימה עד שהמנהל יבדוק אותה.'
-                : 'הדיווח נשמר. המודעה עדיין ברשימה, והמנהל יטפל בה.',
-            })
-            if (removed && openPostId) removeCard(openPostId)
-            if (removed) close()
-          },
+          onReport: setReporting,
           onGone: () => {
             setNotice({ text: 'המודעה כבר הוסרה מהרשימה בינתיים.' })
             if (openPostId) removeCard(openPostId)
@@ -630,8 +648,14 @@ export function App() {
         )}
       </main>
       {openId && <PostView id={openId} card={openCard} now={now} phone={phone} onClose={close} actions={postActions} />}
-      {flagging && (
-        <ConfirmFlag busy={flagBusy} onConfirm={() => runFlag(flagging)} onCancel={() => setFlagging(null)} />
+      {signedInUser && reference && reporting && (
+        <ReportWindow
+          key={reporting}
+          fields={reference.reportable_fields}
+          onLied={() => runFlag(reporting)}
+          onMisclassified={(fields, note) => runReport(reporting, fields, note)}
+          onCancel={() => setReporting(null)}
+        />
       )}
       {phone && !openId && !notice && <BackToTop />}
       <NoticeBar notice={notice} onDismiss={dismissNotice} />

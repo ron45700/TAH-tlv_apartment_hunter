@@ -8,6 +8,9 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Safari's dark rectangle over a pressed control (#547): inherited, so it is off everywhere; the
+     pressed state is below */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -37,6 +40,41 @@ a {
 :focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
+}
+
+/* A pressed button or pill (#547): a light tint of the site's teal laid over its own background, under
+   its words, so the size and the layout do not move. The filled ones darken, the report's is rose, the
+   viewer's light. The focus ring above is an outline, so the two never meet. */
+button,
+.btn,
+.btn-o,
+.pill {
+  --press: rgb(14 116 144 / 0.16);
+}
+
+:is(.pill-primary, .mainbtn, .btn.primary, .btn.danger, .barbtn.is-reset) {
+  --press: rgb(12 30 40 / 0.24);
+}
+
+:is(.btn-rep, .btn.rep, .rkind, .rtile) {
+  --press: rgb(184 64 94 / 0.14);
+}
+
+:is(.pv-close, .pv-nav, .notice-btn) {
+  --press: rgb(255 255 255 / 0.28);
+}
+
+.sortopt,
+.level {
+  --press: rgb(14 116 144 / 0.12);
+}
+
+:is(button, .btn, .btn-o, .pill, .menu a, .sortopt, .level, .rkind, .rtile):active:not(
+    :disabled,
+    [aria-disabled='true'],
+    :has(:disabled)
+  ) {
+  box-shadow: inset 0 0 0 99px var(--press, rgb(14 116 144 / 0.12));
 }
 
 /* The one centred column: the header, the status line and the grid share its edges, so the logo

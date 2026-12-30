@@ -9,7 +9,8 @@
   inset: 0;
   z-index: 90;
   height: 100dvh;
-  background: rgb(10 12 15 / 0.97);
+  background: rgb(10 12 15 / calc(0.97 * var(--pv-dark, 1)));
+  transition: background 0.18s ease-out;
   color: #ffffff;
   outline: none;
   touch-action: none;
@@ -197,4 +198,20 @@
 
 .pv-track.is-zoomed .pv-slide img {
   touch-action: none;
+}
+
+/* a vertical drag at 1x (#549): the dark follows the finger, so the list shows through; the X, the
+   arrows and the count fade with it. Released, they come back, or go with the viewer. */
+.pv-close,
+.pv-nav:not(.is-off),
+.pv-count {
+  opacity: var(--pv-dark, 1);
+  transition: opacity 0.18s ease-out;
+}
+
+.pv.is-dragged,
+.pv.is-dragged .pv-close,
+.pv.is-dragged .pv-nav,
+.pv.is-dragged .pv-count {
+  transition: none;
 }

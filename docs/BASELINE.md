@@ -346,13 +346,18 @@ location line. The opened post shows every chip in its colour (green, orange, gr
 
 **The photo viewer** (#542, 2026-12-29): pressing the photo on a closed card opens a full-screen viewer with the post's
 photos only, whole and uncropped; it works for guests and on a phone, and it does not mark the card as viewed. Pressing
-anywhere else on the card opens the post. On a touch screen a pinch or a double tap enlarges the photo (#546).
+anywhere else on the card opens the post. On a touch screen a pinch or a double tap enlarges the photo (#546), and at its
+normal size a swipe up or down closes the viewer (#549).
+
+**The report** (#551, 2026-12-30): "דיווח", on the closed card and in the opened post, opens one window with both reports,
+"המודעה משקרת" and "סיווג שגוי"; from a closed card it opens over the list, and the post is not opened or marked as viewed.
 
 **A viewed card** (#467, 2026-10-18) looks faded and stays clickable: the photo faded most, the plain text in a muted ink
 that keeps its contrast, a red or green value in its colour, the glow's ring without its halo, and the word "נצפה". A
 hidden card that is shown (§8, #465) is faded the same way, tagged "מוסתרת", and has "בטל הסתרה". "הסתר" and "בטל הסתרה"
 are a small pill on the photo's top-right corner, opposite the "i", so the foot does not change (#341, #351); in the
-opened post they sit in the foot beside "סימון כלא נצפה" (#468, `PHASE_4.md` appendix A, point 12).
+opened post they sit in the foot beside "סימון כלא נצפה" (#468, `PHASE_4.md` appendix A, point 12); on a phone, in the row
+that "פעולות" opens in the top bar (#550).
 
 ---
 

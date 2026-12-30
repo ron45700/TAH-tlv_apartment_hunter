@@ -22,13 +22,12 @@ import {
 import { hideOffer } from '../paging'
 import { postPath } from '../route'
 import type { CardData, Colour, Kind } from '../types'
-import { ActionMenu } from './actions'
 import { Carousel } from './Carousel'
 import { InfoButton } from './InfoButton'
 
 /** A signed-in user's actions (build step 6); absent for a guest, who has no report button. */
 export interface CardActions {
-  onFlag: (id: string) => void
+  /** "דיווח": opens the report window over the list; the post is not opened or viewed (#551). */
   onReport: (id: string) => void
   /** "הסתר" and "בטל הסתרה" (#464–#466, #468). */
   onHide: (id: string) => void
@@ -185,14 +184,14 @@ export function Card({ card, now, onOpen, actions, faded = true }: Props) {
               </a>
             )}
             {actions && (
-              <ActionMenu
-                label="דיווח"
+              <button
+                type="button"
                 className="btn-o btn-rep"
-                items={[
-                  { label: 'המודעה משקרת', onSelect: () => actions.onFlag(card.id) },
-                  { label: 'סיווג שגוי', onSelect: () => actions.onReport(card.id) },
-                ]}
-              />
+                aria-haspopup="dialog"
+                onClick={() => actions.onReport(card.id)}
+              >
+                דיווח
+              </button>
             )}
           </div>
           <span className="reposts">{reposts}</span>

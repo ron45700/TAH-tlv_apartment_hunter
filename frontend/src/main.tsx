@@ -21,6 +21,10 @@ import './styles/viewer.css'
 import './styles/admin.css'
 import { App } from './App'
 
+// Safari on the iPhone shows a control's pressed state (`:active`, #547) only on a page that listens
+// for touches
+document.addEventListener('touchstart', () => undefined, { passive: true })
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

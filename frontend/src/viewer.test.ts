@@ -5,8 +5,11 @@ import {
   clampIndex,
   clampPan,
   clampZoom,
+  closesOnRelease,
+  darkness,
   distance,
   doubleTapScale,
+  dragAxis,
   isDoubleTap,
   midpoint,
   panRange,
@@ -121,5 +124,35 @@ describe('zoom on a touch screen (#546)', () => {
   it('measures a pinch', () => {
     expect(distance({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5)
     expect(midpoint({ x: 0, y: 10 }, { x: 10, y: 30 })).toEqual({ x: 5, y: 20 })
+  })
+})
+
+describe('closing by a vertical swipe (#549)', () => {
+  it('tells a tap, a vertical drag and a sideways swipe apart', () => {
+    expect(dragAxis({ x: 3, y: -8 })).toBeNull()
+    expect(dragAxis({ x: 4, y: 30 })).toBe('vertical')
+    expect(dragAxis({ x: -4, y: -30 })).toBe('vertical')
+    expect(dragAxis({ x: -30, y: 4 })).toBe('sideways')
+    expect(dragAxis({ x: 20, y: 20 })).toBe('sideways') // a diagonal turns the photo
+  })
+
+  it('closes far enough or quick enough, up and down alike', () => {
+    for (const way of [1, -1]) {
+      expect(closesOnRelease(way * 125, 0, 740)).toBe(true)
+      expect(closesOnRelease(way * 100, 0, 740)).toBe(false)
+      expect(closesOnRelease(way * 50, way * 0.8, 740)).toBe(true)
+      expect(closesOnRelease(way * 20, way * 0.8, 740)).toBe(false)
+    }
+  })
+
+  it('stays when the finger is on its way back', () => {
+    expect(closesOnRelease(200, -0.5, 740)).toBe(false)
+    expect(closesOnRelease(-200, 0.5, 740)).toBe(false)
+  })
+
+  it('fades the dark with the distance, never all of it while held', () => {
+    expect(darkness(0, 740)).toBe(1)
+    expect(darkness(-111, 740)).toBeCloseTo(0.75)
+    expect(darkness(700, 740)).toBe(0.25)
   })
 })

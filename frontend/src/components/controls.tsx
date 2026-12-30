@@ -1,8 +1,13 @@
 // Small controls the bar and the preferences page share (PHASE_3.md 3.7 (e)). A switch reads on or
 // off by its track and position, its label always in words; the level is a two-way switch,
 // "העדפה" or "חובה" (BASELINE.md §8); no glyph carries a state (#323).
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Level } from '../bar'
+import { KNOB_MS, TRACK_MS, knobFrames, type KnobStart } from '../switchMotion'
+
+interface Pressed extends KnobStart {
+  colour: string
+}
 
 export function Switch({
   label,
@@ -18,6 +23,50 @@ export function Switch({
   describedBy?: string
 }) {
   const name = useId()
+  const track = useRef<HTMLSpanElement>(null)
+  const knob = useRef<HTMLSpanElement>(null)
+  // what the switch looked like when the user pressed it: set by a press alone, so the first render
+  // and a value that changes by itself never move it (#548)
+  const pressed = useRef<Pressed | null>(null)
+  const playing = useRef<Animation[]>([])
+
+  useLayoutEffect(() => {
+    const from = pressed.current
+    pressed.current = null
+    playing.current.forEach((animation) => animation.cancel())
+    playing.current = []
+    const box = track.current
+    const dot = knob.current
+    if (!from || !box || !dot || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const frames = knobFrames(from, dot.offsetLeft, dot.offsetWidth, box.offsetWidth)
+    playing.current = [
+      dot.animate(
+        frames.map(({ x, scaleX, scaleY, ...frame }) => ({
+          ...frame,
+          transform: `translateX(${x}px) scale(${scaleX}, ${scaleY})`,
+        })),
+        { duration: KNOB_MS },
+      ),
+      box.animate(
+        { backgroundColor: [from.colour, getComputedStyle(box).backgroundColor] },
+        { duration: TRACK_MS, easing: 'ease-out' },
+      ),
+    ]
+  }, [checked])
+
+  const press = (next: boolean) => {
+    if (track.current && knob.current) {
+      const seen = new DOMMatrixReadOnly(getComputedStyle(knob.current).transform)
+      pressed.current = {
+        left: knob.current.offsetLeft + seen.m41,
+        scaleX: seen.m11,
+        scaleY: seen.m22,
+        colour: getComputedStyle(track.current).backgroundColor,
+      }
+    }
+    onChange(next)
+  }
+
   return (
     <label className={`switch${disabled ? ' is-disabled' : ''}`}>
       <input
@@ -27,9 +76,11 @@ export function Switch({
         checked={checked}
         disabled={disabled}
         aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.checked)}
+        onChange={(event) => press(event.target.checked)}
       />
-      <span className="track" aria-hidden="true" />
+      <span className="track" ref={track} aria-hidden="true">
+        <span className="knob" ref={knob} />
+      </span>
       <span className="switch-label">{label}</span>
     </label>
   )

@@ -311,11 +311,10 @@
   height: 22px;
   border-radius: 999px;
   background: #c3cbd2;
-  transition: background 0.15s;
 }
 
-.switch .track::after {
-  content: '';
+/* the knob's travel is played by the Switch component when the user presses it, and only then (#548) */
+.switch .knob {
   position: absolute;
   top: 3px;
   inset-inline-start: 3px;
@@ -324,14 +323,13 @@
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  transition: inset-inline-start 0.15s;
 }
 
 .switch input:checked + .track {
   background: var(--teal);
 }
 
-.switch input:checked + .track::after {
+.switch input:checked + .track .knob {
   inset-inline-start: 19px;
 }
 
@@ -725,12 +723,12 @@
   height: 19px;
 }
 
-.filterbar.is-phone .switch .track::after {
+.filterbar.is-phone .switch .knob {
   width: 13px;
   height: 13px;
 }
 
-.filterbar.is-phone .switch input:checked + .track::after {
+.filterbar.is-phone .switch input:checked + .track .knob {
   inset-inline-start: 16px;
 }
 

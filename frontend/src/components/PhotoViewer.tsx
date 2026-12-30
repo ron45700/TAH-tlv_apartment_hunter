@@ -34,7 +34,7 @@ export function PhotoViewer({ photos, start, onClose }: Props) {
   const close = useRef(onClose)
   close.current = onClose
 
-  const { zoomed, lastTouch } = usePinchZoom(track, index)
+  const { zoomed, lastTouch } = usePinchZoom(track, index, () => close.current())
 
   const rtl = () => (track.current ? getComputedStyle(track.current).direction === 'rtl' : true)
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches

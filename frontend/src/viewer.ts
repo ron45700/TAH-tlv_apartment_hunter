@@ -111,6 +111,42 @@ export function doubleTapScale(scale: number): number {
   return scale > MIN_ZOOM + 0.01 ? MIN_ZOOM : TAP_ZOOM
 }
 
+// --- closing by a vertical swipe (DECISIONS.md #549): at 1x one finger drags the photo up or down and
+// the dark behind it fades; released far enough, or quickly, the viewer closes.
+
+/** How much steeper than sideways a drag must be to move the photo instead of turning it. */
+const STEEPER = 1.2
+/** The part of the screen's height a slow drag must cover to close, and its largest value in px. */
+const CLOSE_PART = 0.16
+const CLOSE_MAX_PX = 130
+/** A quick swipe closes sooner: this fast (px a ms), and at least this far. */
+const FLICK_SPEED = 0.45
+const FLICK_MIN_PX = 36
+/** A finger moving back this fast at its release means "stay". */
+const BACK_SPEED = 0.2
+
+/** What a one-finger drag at 1x is, from its first movement; null while it is still a tap. */
+export function dragAxis(moved: Point): 'vertical' | 'sideways' | null {
+  if (Math.hypot(moved.x, moved.y) <= TAP_SLOP_PX) return null
+  return Math.abs(moved.y) > Math.abs(moved.x) * STEEPER ? 'vertical' : 'sideways'
+}
+
+export function closeDistance(height: number): number {
+  return Math.min(CLOSE_MAX_PX, height * CLOSE_PART)
+}
+
+/** Whether a drag released `dy` px away, moving at `speed` px a ms (down is positive), closes. */
+export function closesOnRelease(dy: number, speed: number, height: number): boolean {
+  const onward = speed * Math.sign(dy) // positive: away from where the photo lay
+  if (onward < -BACK_SPEED) return false
+  return Math.abs(dy) >= closeDistance(height) || (Math.abs(dy) >= FLICK_MIN_PX && onward >= FLICK_SPEED)
+}
+
+/** How dark the background stays (1 to 0.25) while the photo is dragged `dy` px. */
+export function darkness(dy: number, height: number): number {
+  return Math.max(0.25, 1 - Math.abs(dy) / Math.max(1, height * 0.6))
+}
+
 // --- the viewer's history entry -------------------------------------------------------------------
 // Opening pushes one entry (same address), so the phone's Back closes the viewer and stays on the
 // list. Closing by the X, Escape or a click on the dark goes back through that entry, so none is left
