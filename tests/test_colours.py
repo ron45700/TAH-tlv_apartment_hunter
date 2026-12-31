@@ -29,6 +29,7 @@ from tlv_hunter.policy.colours import (
 from tlv_hunter.policy.evaluate import evaluate
 from tlv_hunter.postmodel.seen import SeenListing
 from tlv_hunter.textnorm.phones import whatsapp_number
+from tlv_hunter.web.cards import tier_label, tier_words
 
 FROM = date(2026, 10, 1)
 
@@ -217,6 +218,23 @@ def test_the_reasons_for_the_middle() -> None:
     evaluation = evaluate(post, p, NOW)
     assert evaluation.tier == "critical_met"
     assert tier_reasons(post.listing, evaluation, p) == ("parking", "balcony", "location")
+
+
+def test_the_tiers_words_are_the_head_of_its_label() -> None:
+    """`tier_words` and `tier_reasons` (#580) say apart what `tier_label` says in one line."""
+    p = profile(whole={"balcony": "preference"})
+    met, middle = seen(balcony=written(True)), seen(balcony=written(False))
+    for post, words, label in (
+        (met, "מתאים לכל ההעדפות", "מתאים לכל ההעדפות"),
+        (middle, "מתאים חלקית", "מתאים חלקית: אין מרפסת"),
+    ):
+        evaluation = evaluate(post, p, NOW)
+        assert tier_words(evaluation, p) == words
+        assert tier_label(post.listing, evaluation, p) == label
+    nothing_set = evaluate(met, profile(), NOW)
+    assert tier_words(nothing_set, profile()) == "לא הוגדרו העדפות בחיפוש הזה"
+    hidden = evaluate(middle, profile(whole={"balcony": "critical"}), NOW)
+    assert tier_words(hidden, profile()) is None and tier_label(middle.listing, hidden, p) is None
 
 
 def test_the_first_tier_has_no_reason() -> None:

@@ -110,11 +110,11 @@ export function immediateEntry(range: DateRange | null): DateRange {
 /** Where the bar stands beside the saved preferences; a guest has none. */
 export type BarStanding = 'guest' | 'saved' | 'changed'
 
-/** "הצגת הכל, בלי ההעדפות" (#557): both kinds and sublets, no other value; "women only" posts are not
- *  added, so each kind keeps its own `hide_women_only`. */
-export function showAllBar(bar: Bar): Bar {
+/** "הצגת הכל, בלי ההעדפות" (#557): both kinds and sublets, no other value; "women only" as the saved
+ *  profile has it, each kind its own value, whatever the bar held (#577). */
+export function showAllBar(saved: Bar): Bar {
   const all = (option: SearchOption): SearchOption => ({ ...emptyOption(), hide_women_only: option.hide_women_only })
-  return { room: all(bar.room), whole_apartment: all(bar.whole_apartment), include_sublets: true }
+  return { room: all(saved.room), whole_apartment: all(saved.whole_apartment), include_sublets: true }
 }
 
 /** The bar and, while "הצגת הכל" is on, the bar it goes back to. */
@@ -123,10 +123,16 @@ export interface BarState {
   before: Bar | null
 }
 
-/** The switch pressed: on, everything; off, the bar as it was. */
-export function withShowAll(state: BarState, on: boolean): BarState {
-  if (on) return state.before ? state : { bar: showAllBar(state.bar), before: state.bar }
+/** The switch pressed: on, everything; off, the bar exactly as it was. */
+export function withShowAll(state: BarState, on: boolean, saved: Bar): BarState {
+  if (on) return state.before ? state : { bar: showAllBar(saved), before: state.bar }
   return state.before ? { bar: state.before, before: null } : state
+}
+
+/** A bar kept in the tab, back with the preferences as they are saved now: while the switch is on they
+ *  may have changed meanwhile, on another device (#577). */
+export function withRestored(state: BarState, saved: Bar): BarState {
+  return state.before ? { ...state, bar: showAllBar(saved) } : state
 }
 
 /** Any value changed by the user, or the reset: the switch goes off and what is on the screen stays. */
@@ -134,12 +140,11 @@ export function withBar(bar: Bar): BarState {
   return { bar, before: null }
 }
 
-/** The preferences were saved: a bar that stood on them follows, also the one "הצגת הכל" goes back to. */
+/** The preferences were saved: a bar that stood on them follows, also the one "הצגת הכל" goes back to;
+ *  while that switch is on, the list follows the new "women only" (#577). */
 export function withSaved(state: BarState, was: Bar, now: Bar): BarState {
-  return {
-    bar: state.before === null && sameBar(state.bar, was) ? now : state.bar,
-    before: state.before && sameBar(state.before, was) ? now : state.before,
-  }
+  if (state.before) return { bar: showAllBar(now), before: sameBar(state.before, was) ? now : state.before }
+  return { bar: sameBar(state.bar, was) ? now : state.bar, before: null }
 }
 
 /** Field by field, whatever the order of the keys: "changed" is computed so (3.7 (e)). */
@@ -281,7 +286,7 @@ function withLevel(text: string, level: Level): string {
   return level === 'critical' ? `${text}, ${MUST}` : text
 }
 
-function span(min: number | null, max: number | null, show: (n: number) => string): string {
+export function span(min: number | null, max: number | null, show: (n: number) => string): string {
   if (min !== null && max !== null) return min === max ? show(min) : `${show(min)}–${show(max)}`
   if (min !== null) return `מ-${show(min)}`
   return `עד ${show(max as number)}`
@@ -294,20 +299,32 @@ export function areasWords(areas: number[], names: ReadonlyMap<number, string>):
   return `${areas.length} אזורים`
 }
 
+/** "עד ₪5,500": a price range alone. */
+export function priceValue(option: SearchOption): string | null {
+  if (option.price_min === null && option.price_max === null) return null
+  return span(option.price_min, option.price_max, shekels)
+}
+
 /** "מחיר עד ₪5,500" (3.7 (e)); the price is critical by the rules, so it carries no level word. */
 export function priceWords(option: SearchOption): string | null {
-  if (option.price_min === null && option.price_max === null) return null
-  return `מחיר ${span(option.price_min, option.price_max, shekels)}`
+  const value = priceValue(option)
+  return value === null ? null : `מחיר ${value}`
+}
+
+export function roomsValue(rooms: Range): string {
+  return span(rooms.min, rooms.max, (n) => number.format(n))
 }
 
 export function roomsWords(rooms: Range | null): string | null {
-  if (!rooms) return null
-  return withLevel(`חדרים ${span(rooms.min, rooms.max, (n) => number.format(n))}`, rooms.level)
+  return rooms && withLevel(`חדרים ${roomsValue(rooms)}`, rooms.level)
+}
+
+export function floorValue(floor: Range): string {
+  return span(floor.min, floor.max, floorName)
 }
 
 export function floorWords(floor: Range | null): string | null {
-  if (!floor) return null
-  return withLevel(`קומה ${span(floor.min, floor.max, floorName)}`, floor.level)
+  return floor && withLevel(`קומה ${floorValue(floor)}`, floor.level)
 }
 
 export function floorName(floor: number): string {
@@ -316,24 +333,28 @@ export function floorName(floor: number): string {
   return String(floor)
 }
 
-export function sizeWords(size: Range | null): string | null {
-  if (!size) return null
-  return withLevel(`${span(size.min, size.max, (n) => number.format(n))} מ״ר`, size.level)
+export function sizeValue(size: Range): string {
+  return `${span(size.min, size.max, (n) => number.format(n))} מ״ר`
 }
 
-/** The entry date in words; dates as day.month, the year never shown (#115). */
-export function entryWords(entry: DateRange | null): string | null {
-  if (!entry) return null
+export function sizeWords(size: Range | null): string | null {
+  return size && withLevel(sizeValue(size), size.level)
+}
+
+/** The entry dates alone: "מיידי", "1.11–1.2", "עד 1.2"; day.month, the year never shown (#115). */
+export function entryValue(entry: DateRange): string {
   const day = (iso: string) => {
     const [, month, date] = iso.split('-')
     return `${Number(date)}.${Number(month)}`
   }
-  let text: string
-  if (entry.immediate) text = 'כניסה מיידית'
-  else if (entry.earliest !== null && entry.latest !== null) text = `כניסה ${day(entry.earliest)}–${day(entry.latest)}`
-  else if (entry.earliest !== null) text = `כניסה מ-${day(entry.earliest)}`
-  else text = `כניסה עד ${day(entry.latest as string)}`
-  return withLevel(text, entry.level)
+  if (entry.immediate) return 'מיידי'
+  if (entry.earliest !== null && entry.latest !== null) return `${day(entry.earliest)}–${day(entry.latest)}`
+  if (entry.earliest !== null) return `מ-${day(entry.earliest)}`
+  return `עד ${day(entry.latest as string)}`
+}
+
+export function entryWords(entry: DateRange | null): string | null {
+  return entry && withLevel(entry.immediate ? 'כניסה מיידית' : `כניסה ${entryValue(entry)}`, entry.level)
 }
 
 export function featureWords(option: SearchOption, feature: Feature): string | null {
@@ -341,18 +362,38 @@ export function featureWords(option: SearchOption, feature: Feature): string | n
   return level === null ? null : withLevel(FEATURE_NAMES[feature], level)
 }
 
-/** Every value of one option in words, for the preferences page's summary. */
-export function optionSummary(option: SearchOption, names: ReadonlyMap<number, string>): string[] {
-  return [
-    areasWords(option.areas, names),
-    priceWords(option),
-    roomsWords(option.rooms),
-    floorWords(option.floor),
-    sizeWords(option.size_sqm),
-    entryWords(option.entry_date),
-    ...FEATURES.map((feature) => featureWords(option, feature)),
-    option.hide_women_only ? null : 'כולל מודעות לנשים בלבד',
-  ].filter((words): words is string => words !== null)
+/** Up to this many areas are named in the summary; of more, the first two and how many others. */
+const AREAS_NAMED = 3
+
+function areasNamed(areas: number[], names: ReadonlyMap<number, string>): string | null {
+  if (areas.length === 0) return null
+  const known = areas.map((area) => names.get(area) ?? String(area))
+  if (known.length <= AREAS_NAMED) return known.join(', ')
+  return `${known.slice(0, 2).join(', ')}, ועוד ${known.length - 2}`
+}
+
+export interface SummaryRow {
+  label: string
+  value: string
+}
+
+/** One kind as saved, a row for each thing set, in one order for both (#573): a label and its value,
+ *  which does not say the label again. */
+export function summaryRows(option: SearchOption, names: ReadonlyMap<number, string>): SummaryRow[] {
+  const { rooms, floor, size_sqm: size, entry_date: entry, broker, parking, balcony } = option
+  const rows: [string, string | null][] = [
+    ['אזורים', areasNamed(option.areas, names)],
+    ['מחיר', priceValue(option)],
+    ['חדרים', rooms && withLevel(roomsValue(rooms), rooms.level)],
+    ['קומה', floor && withLevel(floorValue(floor), floor.level)],
+    ['גודל', size && withLevel(sizeValue(size), size.level)],
+    ['תאריך כניסה', entry && withLevel(entryValue(entry), entry.level)],
+    ['תיווך', broker && withLevel('ללא', broker)],
+    ['חניה', parking && withLevel('יש', parking)],
+    ['מרפסת', balcony && withLevel('יש', balcony)],
+    ['לנשים בלבד', option.hide_women_only ? null : 'מוצגות'],
+  ]
+  return rows.flatMap(([label, value]) => (value === null ? [] : [{ label, value }]))
 }
 
 // The rules a bar can break, in words (the server's 422 names the rule, never a value).

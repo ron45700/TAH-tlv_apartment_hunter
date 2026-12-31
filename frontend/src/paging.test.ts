@@ -1,6 +1,7 @@
 // A, the list in pages (#376, #377): the page's merge of later pages and its removal in place.
 import { describe, expect, it } from 'vitest'
-import { PAGE, firstLoad, hideOffer, nextIds, withHidden, withPage, withViewedSettled, withoutCard, type Loaded } from './paging'
+import { PAGE, firstLoad, hideOffer, nextIds, withHidden, withCardBack, withPage, withViewedSettled, withoutCard, type Loaded } from './paging'
+import { emptyBar } from './bar'
 import type { CardData } from './types'
 
 const card = (id: string, ...others: string[]) => ({ id, post_ids: [id, ...others] }) as unknown as CardData
@@ -136,5 +137,18 @@ describe('hiding (#464–#466, #468)', () => {
     expect(after.cards[0].hidden).toBe(true)
     expect(after.order).toEqual(['a'])
     expect(after.count).toBe(1)
+  })
+})
+
+describe('what the list was asked with (#580)', () => {
+  it('stays with it through a page, a card taken out and one brought back', () => {
+    const asked = { bar: emptyBar(), showHidden: false, viewedOnly: false }
+    const item = (id: string) => ({ id, post_ids: [id] }) as CardData
+    const list = { ...firstLoad({ count: 3, order: ['a', 'b', 'c'], cards: [item('a')] }), asked }
+    const paged = withPage(list, ['b', 'c'], { cards: [item('b'), item('c')], gone: [] })
+    expect(paged.asked).toBe(asked)
+    const out = withoutCard(paged, 'b')
+    expect(out.asked).toBe(asked)
+    expect(withCardBack(out, item('b'), 1)).toMatchObject({ asked, count: 3, order: ['a', 'b', 'c'] })
   })
 })

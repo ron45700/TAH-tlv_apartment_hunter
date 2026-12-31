@@ -1,0 +1,217 @@
+/* Over the list, from a closed card: the "i"'s details (DECISIONS #580) and the long press's peek (#579). */
+
+/* --- the "i"'s details: placed by Why.tsx, from the "i"'s right edge, under it or over it --- */
+.why {
+  position: fixed;
+  z-index: 68;
+  box-sizing: border-box;
+  width: min(284px, calc(100vw - 16px));
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 14px 34px rgb(29 35 43 / 0.24);
+  opacity: 0;
+  scale: 0.95;
+  transform-origin: top right;
+  transition: opacity 0.15s, scale 0.15s;
+}
+
+.why.is-over {
+  transform-origin: bottom right;
+}
+
+.why.is-open {
+  opacity: 1;
+  scale: 1;
+}
+
+.why:focus-visible {
+  outline: none;
+}
+
+.why-head {
+  margin: 0;
+  font-weight: 700;
+}
+
+.why .why-head {
+  background: none;
+}
+
+.why-head.t-green,
+.is-match h3 {
+  color: var(--green-ink);
+}
+
+.why-head.t-orange,
+.is-mismatch h3 {
+  color: var(--amber-ink);
+}
+
+.why-head.t-red {
+  color: var(--red-ink);
+}
+
+.why-group h3 {
+  margin: 12px 0 3px;
+  font-size: 0.86rem;
+}
+
+.is-not_written h3,
+.is-unclear h3 {
+  color: var(--muted);
+}
+
+.why-group dl {
+  margin: 0;
+}
+
+.why-group dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 2px 0;
+  font-size: 0.88rem;
+}
+
+.why-group dt {
+  flex: none;
+}
+
+.why-group dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.why-value {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* --- the peek --- */
+.peek {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(20 24 30 / 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+
+.peek.is-open {
+  opacity: 1;
+}
+
+.peek-box {
+  width: min(100%, 460px);
+  max-height: 72dvh;
+  overflow: hidden;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--card);
+  scale: 0.94;
+  transition: scale 0.22s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.peek.is-open .peek-box {
+  scale: 1;
+}
+
+.peek-box p {
+  margin: 0;
+}
+
+/* a post with many prices (#95) wraps: this is where they are read whole */
+.peek-price .price {
+  font-size: 1.5rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.peek-loc {
+  color: var(--muted);
+}
+
+.peek-loc.c-orange {
+  color: var(--amber-ink);
+}
+
+.peek-loc.c-green {
+  color: var(--green-ink);
+}
+
+.peek-box dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+
+.peek-box dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.peek-box dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.peek-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.peek-box .peek-when {
+  margin: 8px 0 10px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.peek-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* the card gives a little while it is held */
+.card {
+  transition: scale 0.25s;
+}
+
+.card.is-held {
+  scale: 0.975;
+}
+
+/* No text is selected and no link previews on the list of a touch screen: a held finger is the peek's.
+   Safari starts a selection from any text it finds near, so the whole page is closed to it while the
+   finger is down. The opened post is not in the grid: its text can be selected as before. */
+@media (any-pointer: coarse) {
+  .grid,
+  .grid *,
+  .listline {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+body.is-holding,
+body.is-holding * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}

@@ -3151,6 +3151,7 @@ The tier's label is not shown as text on the card. A small "i" shows the label's
 only. The accessible name is kept (the card and each chip still say their state in words to a screen reader).
 **Replaces the shapes and glyphs of `PHASE_3.md` 3.7 (d)'s colour-blindness paragraph.**
 *Ron's note on the mock (2026-10-12).* He accepts that a colour-blind user needs the "i" to read the tier.
+*Amended by #580 (2026-12-31): the "i" opens a window with the details.*
 
 ### 324 — Nothing on the left side of the page; the site fully Hebrew, right to left (Ron's note on the mock, b)
 The header and the filter bar hold nothing on the left side. The round-7 mock's left-side items ("my preferences", the
@@ -3526,6 +3527,7 @@ one height. *Ron approved the reviewer's recommendation.*
 ### 374 — Label in Name, and the focus returned on closing a post (point 46)
 The accessible names of the logo, the card's "i" and the user pill start with their visible text (WCAG 2.5.3); closing the
 opened post returns the focus to the card that opened it. *Ron approved the reviewer's recommendation.*
+*Amended by #580 (2026-12-31): the "i"'s name is a short one; the tier's words are inside its window.*
 
 ### 375 — The opened post's grey chips and the gap above a chipless card's foot stay (point 47)
 *Ron's decision (2026-10-15).* No reason recorded.
@@ -4918,6 +4920,7 @@ Signed-in users only, in "כללי". On: both kinds and sublets on, no other val
 each kind's `hide_women_only` stays as it was. Off: the bar returns to what it was. Changing a value while it is on turns it
 off and keeps what is on the screen. It is a temporary filter like any other, so #335 and the hiding rule (#465) apply
 unchanged. No new field: the bar sends the same profile shape. *Approved by Ron, round 59.*
+*Amended by #577 (2026-12-31): "women only" is taken from the saved profile, not from the current filter.*
 
 ### 558 — On a phone the count leaves the bar
 
@@ -4966,6 +4969,7 @@ chevron opens the menu: "מעבר לפרופיל", "ניהול" (the admin only)
 Amends #334 and #335 (still the only place preferences are saved). The address stays `/preferences`. Tabs from the right:
 "כללי", then "דירה שלמה", "חדר בשותפים" and "סאבלט" under the heading "העדפות שלי", which is not a button; the heading and
 its three tabs share one light teal ground, raised around the words only. The pill is #559's.
+*Amended by #572 (2026-12-31): no site header on a phone.*
 
 ### 565 — "כללי": the summary, "women only" for both kinds, Telegram, the personal actions
 
@@ -4975,6 +4979,7 @@ unsaved changes. **"לנשים בלבד" is one switch for both kinds and saves 
 words and stay until it is pressed. The profile's fields do not change, and the bar's temporary filter keeps the field per
 kind. Telegram: linking as before; linked, "התראות פעילות" (#571) and "התנתקות". "אישי": "שינוי סיסמה" in soft amber,
 "התנתק" in red. **Amends #272:** "copy from the other kind" leaves `hide_women_only` out.
+*Amended by #573 and #578 (2026-12-31): the summary's rows, "הגדרות", the Telegram box's description.*
 
 ### 566 — The preference tabs
 
@@ -4986,6 +4991,7 @@ A kind's tab holds "החיפוש הזה פעיל", the copy from the other kind 
 "שמירת ההעדפות" and the live count are in the three preference tabs only, always in sight; the button can be pressed only
 when something changed. It saves the whole draft, whichever tab is open. Leaving with unsaved changes asks first; moving
 between the tabs does not.
+*Amended by #574 (2026-12-31): the question is the site's own window.*
 
 ### 568 — Signing out and unlinking Telegram ask first
 
@@ -5008,6 +5014,91 @@ point 10); every other alert rule is unchanged. **So a post stored during a mute
 through the Telegram endpoints (signed in, the same write checks) and writes this field alone, by compare and set on a fresh
 read, so a sign-in or a link change made meanwhile stays. **An older image cannot read a user saved as version 3:** a backup
 first, and every service updated together.
+
+---
+
+## Phone polish: the profile page, leaving a screen, the "i", the long press (2026-12-31, round 61)
+
+Approved by Ron, 2026-12-31. The card's payload gains two values (#580), sent only: no stored field, schema, filter rule,
+tier or colour changes.
+
+### 572 — On a phone the profile page has no site header
+
+Amends #564. Under 700 px "הפרופיל שלי" shows only its own title row, which stays at the top while scrolling, also while the
+profile loads or fails to load. Wider, and on the password screen, the header stays. "חזרה" has a chevron on its right,
+pointing right. A delicate dashed line marks where "העדפות שלי" joins the ground of its tabs.
+
+### 573 — The summary's rows, and the heading "הגדרות"
+
+Amends #565. In "סיכום ההעדפות שלי" each kind's name stands in blue on its own line; under it, indented, one row per value
+that is set, a grey label and the value, in one order for both kinds: אזורים, מחיר, חדרים, קומה, גודל, תאריך כניסה, תיווך,
+חניה, מרפסת, and "women only" when shown. What is not set is not shown. "החיפוש כבוי", "בלי סינון", the sublets row and the
+line on unsaved changes stay. A heading "הגדרות" stands above Telegram and "אישי".
+
+### 574 — Leaving with something unsaved: the site's own question; the password screen's way back
+
+Amends #567. One window of the site's own, "לצאת בלי לשמור?" with "יציאה" and "ביטול", in place of the browser's: for the
+profile's unsaved changes and, new, for anything typed on the password screen; by a link, the logo, the account button and
+its menu, and the browser's Back and Forward. "ביטול" leaves the screen, the address, the history and the draft as they
+were. A second Back while the window is open does not pass it. What was typed as a password is never kept, and nothing is
+asked after a successful change. A reload or closing the tab keeps the browser's own question, which cannot be replaced.
+Signing out keeps its single question (#568); with a password typed it says first "מה שהוקלד לא יישמר."
+
+The password screen a user chooses has "חזרה לפרופיל" as a tab on the card's top right edge, in place of the link at its
+foot. The forced change has no way back and keeps "התנתק" only.
+
+### 575 — "חזרה", "חזרה לפרופיל" and a post's X go back in the history
+
+They go back when the entry just before is the site's own right screen; otherwise (a screen opened by its address) they
+replace the entry. **This fixes a bug:** the X remembered that some post had been opened from the list, so after a second
+way into a post it could go back to a wrong screen.
+
+### 576 — The logo goes to the site's first entry in the tab
+
+It shows the list there, from its top, also when the list is already on the screen, so the next Back leaves the site.
+Every history entry of the site holds its index and the path under it, also the entries of the panels and the photo viewer
+(#542, #555), and they survive a replace and a reload. An entry with no index counts as the first, so the logo never goes
+back past what the site knows to be its own.
+
+### 577 — "הצגת הכל, בלי ההעדפות" takes "women only" from the saved profile
+
+**Amends #557**, where each kind kept the current filter's value. While the switch is on, each kind's `hide_women_only` is
+the saved profile's own. If the profile's value changes meanwhile, the list follows; a list restored with the switch on is
+right too. Off returns the filter exactly as it was, its own "women only" included. The switch never writes to the
+profile. **Reason:** Ron asked that women-only posts follow only what is set in the profile. The switch's note says so.
+
+### 578 — The Telegram box says what it does
+
+A description under the title, for a linked and for an unlinked user; the texts that repeated it are gone. The words shown
+while muted stay (#570).
+
+### 579 — A long press on a closed card shows the post without its photos
+
+Touch only. Holding about 420 ms opens a "peek" over the dimmed list: the kind, the price, the location, rooms, size, floor,
+entry date, the green chips, the red "נשים בלבד" chip, the published time and the whole text. No buttons, no request. Moving
+the finger scrolls it at 1.35 times the finger's movement, the page under it still; lifting the finger closes it and opens
+nothing. **It does not mark the post as viewed,** writes nothing, and changes neither the address nor the history. It starts
+anywhere on the card but the "i", "הסתר" and the foot's buttons and links; a movement over about 10 px before it opens
+cancels it. A second finger, a cancelled touch or the page being hidden closes it. No text can be selected on the page while
+holding; in an opened post it can.
+
+### 580 — The "i" says what fits and what does not
+
+Amends #323 and #374 (the closed card's tooltip, and the tier's words as the button's name). The "i" opens a small window:
+the tier's words, then the groups "מתאים", "לא מתאים", "לא צוין במודעה" and "לא ברור", each only if it has rows. A row holds the
+category, the post's value and what the user asked for; only categories the filter sets, for the option that admitted the
+post. "נשים בלבד" is left out. Every reason of the tier's label appears, also those that are no category of the filter (the
+kind unclear, the location uncertain, no price). It closes by a press outside, Escape or a scroll. The button's name is
+short, and the details are read inside the window.
+
+**The payload:** a card also carries `tier_words` and `tier_reasons`, computed when it is sent and never stored;
+`tier_label` stays. The server decides every rule and the page only words it. The list, its later pages and the "i" keep
+the filter they were asked with, not one changed since.
+
+### 581 — An arrow on the links out
+
+On the closed card "יד2", "פייסבוק" and "וואטסאפ" have a small outward arrow to the right of the word, and their accessible
+names say that they open in a new tab. "דיווח" has none.
 
 ---
 

@@ -348,7 +348,9 @@ function FilterPanel(props: BarProps & { onClose: () => void }) {
                     onChange={showAll.onChange}
                   />
                   <p className="panel-note" id={`${ids}-all`}>
-                    כולל סאבלטים. מודעות לנשים בלבד מוצגות או מוסתרות כמו עכשיו. ההעדפות השמורות לא משתנות.
+                    מציג את כל המודעות, כולל סאבלטים.
+                    <br />
+                    מודעות לנשים בלבד מוצגות רק לפי מה שהגדרת בפרופיל שלך.
                   </p>
                 </section>
               )}

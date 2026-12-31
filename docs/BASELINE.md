@@ -349,6 +349,12 @@ photos only, whole and uncropped; it works for guests and on a phone, and it doe
 anywhere else on the card opens the post. On a touch screen a pinch or a double tap enlarges the photo (#546), and at its
 normal size a swipe up or down closes the viewer (#549).
 
+**The "i"** (#580, 2026-12-31) opens a small window: the tier in words, then what of the filter fits, does not fit, is not
+written or is unclear, each with the post's value and what was asked for.
+
+**The long press** (#579, 2026-12-31), touch only: holding a closed card shows the post's facts and whole text without photos,
+over the dimmed list, until the finger is lifted. It does not mark the card as viewed.
+
 **The report** (#551, 2026-12-30): "דיווח", on the closed card and in the opened post, opens one window with both reports,
 "המודעה משקרת" and "סיווג שגוי"; from a closed card it opens over the list, and the post is not opened or marked as viewed.
 
@@ -484,12 +490,16 @@ switches in over the other two. "סינון (N)" opens a panel from under the ba
 בשותפים" and "סאבלט", "רק נצפו" and "הצגת מוסתרים" under them, and "הצגת N מודעות" at its foot. "סדר לפי" opens its five
 options the same way. The count and what is in force are on a line above the cards. **"הצגת הכל, בלי ההעדפות"** (#557),
 signed-in users, in "כללי": a temporary filter with both kinds, sublets and no other value; each kind's "hide women only"
-stays as it was; off, the bar returns to what it was. It is never saved.
+is the saved profile's own and follows it (#577); off, the bar returns to what it was. It is never saved.
 
 **The profile page** (#564–#569, 2026-12-30), "הפרופיל שלי", reached from the account button: "כללי" (a summary of what is
 saved, "women only", Telegram, the password and signing out) and, under "העדפות שלי", "דירה שלמה", "חדר בשותפים" and "סאבלט",
 which one save button saves together. **"Women only" is one switch there for both kinds, saved at once** (#565): both
-options' values are set. They stay two values in the profile, and the bar still filters by each.
+options' values are set. They stay two values in the profile, and the bar still filters by each. On a phone the page has no
+site header (#572). Leaving with unsaved changes, or with a password typed, asks in the site's own window (#574).
+
+**Back and the logo** (#575, #576, 2026-12-31): "חזרה" and a post's X go back in the browser's history when the entry before is
+the right screen. The logo goes to the site's first entry in the tab, the list from its top; the next Back leaves the site.
 
 **Hidden posts** (#464–#466, 2026-10-18; the record `HiddenPost` approved 2026-10-19, #468): a signed-in user can
 hide a post. It is a per-user record like the viewed one, never written on the post (invariant 12), not available to a

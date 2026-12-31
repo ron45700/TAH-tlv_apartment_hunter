@@ -245,6 +245,8 @@ def test_a_card_carries_its_colours_glow_tier_words_and_whatsapp(
     first, other = cards[store.active], cards[store.other]
     # The test posts' kind is not written: the bottom, red, with its reason in words (#273, #323).
     assert first["glow"] == "red" and first["tier_label"] == "חסר מידע: סוג הנכס לא ברור"
+    # the same, apart, for the "i"'s details: the tier's words and the reasons' names (#580)
+    assert first["tier_words"] == "חסר מידע" and first["tier_reasons"] == ["kind"]
     assert first["colours"]["price"] == "plain" and first["colours"]["areas"] == "plain"
     assert first["colours"]["entry_date"] == "missing"  # not written: the badge (#330 point 6)
     assert first["colours"]["balcony"] == "grey"

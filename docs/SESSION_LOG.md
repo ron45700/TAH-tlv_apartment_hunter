@@ -9002,3 +9002,52 @@ our outlined "ביטול" in the windows.
 
 **Next:** Ron: the deploy (BACKLOG 25), a backup first and every service together. `README.md`'s screenshot and words
 "The preferences page" show the old page: a new screenshot from the demo store whenever he wants it.
+
+## 2026-12-31 — Round 61: phone polish (#572–#581): the profile page, leaving a screen, Back and the logo, the long press, the "i"; round 60 found deployed
+
+Ron deployed round 60 on 2026-12-30: a backup first, all three services on `81491dc`; he says the site came up properly. A mute
+against a real alert was not reported as tested.
+
+**Built.**
+- *Profile and password:* no site header on a phone, the summary's rows (`bar.ts` `summaryRows`), "הגדרות", the Telegram
+  description, the password screen's "חזרה לפרופיל".
+- *Leaving and Back:* `siteHistory.ts` (the only module that writes `history`), `backEntry.ts` rewritten over it, `route.ts`'s
+  guard with the site's own window. The X's bug fixed (#575), with a regression test.
+- *List:* `why.ts`, `Why.tsx` (in place of `InfoButton.tsx`, deleted), `peek.ts`, `Peek.tsx`, the arrows, "הצגת הכל" by the
+  profile's "women only". A list keeps the filter it was asked with (`paging.ts`).
+- *Python:* `web/cards.py` sends `tier_words` and `tier_reasons`. Nothing stored.
+
+**Verified.**
+- `uv run pytest`: 2,547 passed (89 files). Ruff check and format: clean. `npm test`: 203 passed. `npm run build`: clean. The
+  image's front-end step (`frontend/` copied alone, `npm ci`, `npm run build`): passes. **The image itself was not built.**
+- *Real Chromium (headless) over a scratch copy, touch at 360, 390 and 430 px, and 1440 px with a mouse. The history, at 390:*
+  1. list > post > Back > post > logo > Back: leaves the site.
+  2. list > profile > password > "חזרה לפרופיל" > "חזרה" > Back: leaves the site; the list kept its place.
+  3. The logo twice fast, and while the filter panel, the sort or the photo viewer closes: the first entry, the list on top.
+  4. A reload in the middle of a trail, then the logo: the first entry; Back leaves the site.
+  5. Back twice with the window open: one window, the same address. "ביטול" keeps what was typed; Back asks again; "יציאה" leaves.
+  6. The admin's pages and the forced password change: as before.
+- The long press at the three widths (what opens it, what cancels and closes it, its scroll, no request and no viewed mark);
+  a normal scroll with no frame over 34 ms. The "i" whole on the screen on the first and last cards. The foot on one row with
+  "לפני 18 שעות" and three buttons at every width, no gap tightened; one card height. "הצגת הכל" with two different "women only"
+  values, after a reload, after a change in the profile, and off again; the profile not written by it.
+- *Found and fixed there:* opening the leave question unmounted the profile and lost its draft; a post with many prices ran
+  out of the peek (it now wraps after a slash).
+
+**Not checked: needs a real iPhone.** Text selection, the callout and the link preview on a long press; the edge swipe back with
+the leave question; the peek's feel and scroll; the notch; the keyboard. Also not checked: the Telegram box as linked and as
+muted in a browser, a screen reader, Firefox.
+
+**Known limit.** When the profile or the password screen is the tab's first entry (opened by its address), Back leaves the site
+with the browser's own question only, if the browser shows one.
+
+**Decided by me.**
+- The "i" opens on hover too with a mouse; focus alone does not open it, Enter does. Its words are the server's, where the
+  preview's differed.
+- The summary names up to three areas, else two and "ועוד N"; תיווך, חניה and מרפסת read "ללא" or "יש".
+- The long press works on every touch screen, a tablet's too.
+- The Telegram description is shown while a link code is on the screen as well.
+- Undoing "הסתר" puts the card back only into a list asked with the same filter.
+
+**Next:** Ron: the deploy (BACKLOG 26: the site's image only), then the look on the iPhone and one real mute. `README.md`'s
+screenshot and words "The preferences page" still show the old page.

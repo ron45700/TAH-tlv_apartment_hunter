@@ -3,6 +3,7 @@
 // skips or repeats an item, whatever changed meanwhile; it changes only on the next load. A card the
 // user flags or reports leaves in place, the count one less, with no reload (#377). Pure: no fetch.
 // The admin's lists page their rows the same way (3.8 (b), #397): an item is anything with an id.
+import type { Bar } from './bar'
 import type { Sort } from './sort'
 import type { CardData } from './types'
 
@@ -23,6 +24,15 @@ export interface Loaded<T extends Item = CardData> {
   cards: T[]
   /** Where in `order` the next page starts. */
   next: number
+  /** What the cards' list was asked with: its later pages are asked the same, and a card's details
+   * speak of the filter that evaluated it, not of one changed since (#580). */
+  asked?: Asked
+}
+
+export interface Asked {
+  bar: Bar
+  showHidden: boolean
+  viewedOnly: boolean
 }
 
 /** A list's first answer (whatever else it carries is not read). */
@@ -41,8 +51,8 @@ export function withPage<T extends Item, P extends { cards: T[]; gone: string[] 
   const drawn = new Set(list.cards.map((card) => card.id))
   const added = page.cards.filter((card) => !drawn.has(card.id))
   return {
+    ...list,
     count: Math.max(0, list.count - page.gone.length),
-    order: list.order,
     cards: [...list.cards, ...added],
     next: list.next + asked.length,
   }
@@ -135,6 +145,7 @@ export function withCardBack(list: Loaded, card: CardData, at: number): Loaded {
   if (list.cards.some((each) => each.id === card.id)) return list
   const i = Math.max(0, Math.min(at, list.cards.length))
   return {
+    ...list,
     count: list.count + 1,
     order: [...list.order.slice(0, i), card.id, ...list.order.slice(i).filter((id) => id !== card.id)],
     cards: [...list.cards.slice(0, i), card, ...list.cards.slice(i)],
@@ -150,6 +161,7 @@ export function withoutCard<T extends Item>(list: Loaded<T>, postId: string): Lo
   const at = list.order.indexOf(id)
   if (!card && at < 0) return list
   return {
+    ...list,
     count: Math.max(0, list.count - 1),
     order: at < 0 ? list.order : [...list.order.slice(0, at), ...list.order.slice(at + 1)],
     cards: card ? list.cards.filter((each) => each !== card) : list.cards,

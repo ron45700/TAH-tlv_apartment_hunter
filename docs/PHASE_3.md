@@ -776,7 +776,8 @@ level `"critical"`; such a card has no glow. Orange and red are unchanged. The g
 **The tier's label** is not text on the closed card (#323): a small "i" in the card's corner shows it on hover (desktop)
 or tap (phone): "מתאים לכל ההעדפות", "מתאים חלקית", "חסר מידע: …" with the reason for the bottom ("no price", "kind
 unclear", "area unclear", "entry date not written" for a critical one). The "i" is a button whose accessible name is the
-label, so a screen reader reads it.
+label, so a screen reader reads it. *Amended by #580 (round 61, 2026-12-31): the "i" opens a window with the tier's words and,
+per category of the filter, the post's value and what was asked for; its accessible name is a short one.*
 
 **An orange location** caps the tier at the middle (#320, built in `policy/evaluate.py`): such a card glows orange at
 most, never green.
@@ -825,7 +826,7 @@ background** (#342), a cool tint, distinct from the white filter bar under it. *
 with a round avatar (the username's first letter on a sky-to-teal gradient), the username and a chevron; on a phone the
 avatar and the chevron only. A guest's "התחבר" and "הירשם" are pills of the same height.
 
-**(ii) The filter bar, redesigned (round 9, the reviewer's proposal for #335).** *Amended by #543–#545 (2026-12-29): the bar also holds "סדר לפי" and, for a signed-in user, "רק נצפו", beside "הצגת מוסתרים"; on a phone one more thin row under the status row; the two choices are the tab's, never saved, and not part of what the bar sends as a profile. The order of 3.6 (e) works inside a tier by that choice.* *Amended by #554–#558 (round 59, 2026-12-30), on a phone only: one row of three parts, a panel from under the bar instead of the full-screen sheet, the count on a line above the cards, "הצגת הכל, בלי ההעדפות"; a tablet and a computer as described here.* Ron found round 8's bar unclear. Its
+**(ii) The filter bar, redesigned (round 9, the reviewer's proposal for #335).** *Amended by #543–#545 (2026-12-29): the bar also holds "סדר לפי" and, for a signed-in user, "רק נצפו", beside "הצגת מוסתרים"; on a phone one more thin row under the status row; the two choices are the tab's, never saved, and not part of what the bar sends as a profile. The order of 3.6 (e) works inside a tier by that choice.* *Amended by #554–#558 (round 59, 2026-12-30), on a phone only: one row of three parts, a panel from under the bar instead of the full-screen sheet, the count on a line above the cards, "הצגת הכל, בלי ההעדפות"; a tablet and a computer as described here.* *Amended by #577 (round 61): that switch takes "women only" from the saved profile.* Ron found round 8's bar unclear. Its
 two hard parts were the "option being edited" (one row of controls that silently edited whichever kind chip was last
 clicked) and two buttons about saving. The new bar removes both. Under the header, sticky as the list scrolls:
 
@@ -861,7 +862,8 @@ clicked) and two buttons about saving. The new bar removes both. Under the heade
 **(iii) The preferences page.** *Amended by #564–#569 (round 60, 2026-12-30): it is "הפרופיל שלי", at the same address, with the
 tabs "כללי", "דירה שלמה", "חדר בשותפים" and "סאבלט"; the summary, "women only" (one switch for both kinds, saved at once),
 Telegram and the personal actions are in "כללי"; the save and the live count in the other three; the copy leaves "women only"
-out. The fields themselves are as described here.* One page, reached from the user menu's "ההעדפות שלי" (#334). **At the top, the
+out. The fields themselves are as described here.* *Amended by #572–#574 and #578 (round 61, 2026-12-31): no site header on a
+phone, the summary's rows, the site's own leave question.* One page, reached from the user menu's "ההעדפות שלי" (#334). **At the top, the
 profile's one sublet switch** (#317), with the line "sublets are shown in the options you switched on". Then two tabs,
 "חדר בדירת שותפים" and "דירה שלמה" (#339), each with its on/off switch and "copy from the other option" (#272: every
 value but on/off; never the sqm range into the room option; the sublet switch is the profile's and is not copied).
@@ -909,7 +911,7 @@ only and checks the `Origin` header (point 19).
 | `GET /api/reference` | Everyone | The 71 areas with their display names, the region groups (§6), the reportable fields (#277) |
 | `GET /api/profile` | User | The saved profile's two options and its sublet switch (#317) |
 | `PUT /api/profile` `{room, whole_apartment, include_sublets}` | User | `save_profile` (whole record, #289 point 4); the saved profile |
-| `POST /api/cards` `{room, whole_apartment, include_sublets}` | Everyone | The ordered cards for that filter (`policy.order.ordered`): for each, the shown post's summary (the closed card's items of (c)), its tier, whether it glows (#322), option, kind mark, field colours, area orange, women-only icon, corrected fields, every photo's address (the closed card's carousel, #327; loaded lazily by the page), the last publication and the number of publications, and `viewed` for a user; and the count |
+| `POST /api/cards` `{room, whole_apartment, include_sublets}` | Everyone | The ordered cards for that filter (`policy.order.ordered`): for each, the shown post's summary (the closed card's items of (c)), its tier, whether it glows (#322), option, kind mark, field colours, area orange, women-only icon, corrected fields, every photo's address (the closed card's carousel, #327; loaded lazily by the page), the last publication and the number of publications, and `viewed` for a user; and the count. *From round 61 (#580) also `tier_words` and `tier_reasons`, computed, never stored* |
 | `GET /api/posts/{listing_id}` | Everyone | The opened post of the card holding that post (any of `Card.post_ids` finds its card): every item of (c), every photo's address, the publications, phones, WhatsApp links; 404 for anything else |
 | `GET /api/photos/{listing_id}/{file}` | Everyone | The photo file from `<store_root>/images/`, only when it is a `PostImage.local_path` of a post of a current card; 404 otherwise (no path is built from the request) |
 | `POST /api/viewed/{listing_id}` | User | `mark_viewed(user, Card.shown_id, now)` (#276) |
@@ -1111,7 +1113,7 @@ step 6; the transitive npm packages' licences; whether TypeScript 7's native pac
    photos (#327, #330), only green chips closed (#326), built with `frontend-design` and checked in chrome-devtools at
    1440 px and as a real 390 × 844 page in the same step (screenshots, console, network). **Ron looks at it** with real
    posts. **Built 2026-10-13 (round 11):** `frontend/` (React 19.3, Vite 8.3.4, TypeScript 7.0.2, hand-written CSS, IBM
-   Plex Sans Hebrew; `src/format.ts` the formatters, `src/components/` `Card`, `Carousel`, `InfoButton`, `PostView`,
+   Plex Sans Hebrew; `src/format.ts` the formatters, `src/components/` `Card`, `Carousel`, `InfoButton` (`Why.tsx` from round 61, #580), `PostView`,
    `Header`; no router library, `/` and `/post/<id>`); `policy/colours.py`; the card payload gains `glow`, `tier_label`,
    `colours` and `whatsapp`, the opened post `own_colours` and a WhatsApp link per mobile (`textnorm.phones.
    whatsapp_number`, so WhatsApp moved here from step 6); `web/app.py` serves the build beside the API (`/assets`, the

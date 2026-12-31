@@ -2,9 +2,12 @@
 // address, so the browser's back closes it), the screens of build step 5: /sign-in, /sign-up,
 // /password and /preferences, and the admin's pages under /admin (3.8).
 //
-// A screen with unsaved changes (the profile page, at /preferences) sets a guard: a link inside the site, the
-// browser's back and forward, a reload and closing the tab all ask first (3.7 (e)(iii)).
-import { useEffect, useState } from 'react'
+// A screen that would lose something (the profile's unsaved changes, a password typed) sets a guard: a link
+// inside the site and the browser's back and forward ask first, in the site's own window (#574; drawn by
+// App); a reload and closing the tab ask in the browser's (3.7 (e)(iii)). The history itself is
+// `siteHistory.ts`'s.
+import { useMemo, useSyncExternalStore } from 'react'
+import { currentIndex, onArrival, pathUnder, pushEntry, replaceEntry, travelTo, whenSettled } from './siteHistory'
 
 export type Route =
   | { name: 'list' }
@@ -70,61 +73,155 @@ export function postPath(id: string): string {
 }
 
 const listeners = new Set<() => void>()
-let guard: (() => boolean) | null = null
-let shownPath = typeof location === 'undefined' ? '/' : location.pathname
 
-/** While set, leaving asks first; `fn` answers whether there is something to lose. */
-export function setLeaveGuard(fn: (() => boolean) | null): void {
-  guard = fn
+/** What leaving the screen would lose. */
+export interface LeaveGuard {
+  /** Whether there is something to lose now. */
+  dirty: () => boolean
+  /** The leave question's text. */
+  text: string
+  /** The sentence the sign-out question starts with, in place of a second question (#568). */
+  signOut: string
 }
 
-/** Whether leaving now would lose something. */
-export function hasUnsaved(): boolean {
-  return guard !== null && guard()
+let guard: LeaveGuard | null = null
+const onSite = typeof location !== 'undefined'
+let shownPath = onSite ? location.pathname : '/'
+/** The place of the screen shown in the site's trail. */
+let shownIndex = onSite ? currentIndex() : 0
+
+/** While set, leaving asks first. */
+export function setLeaveGuard(next: LeaveGuard | null): void {
+  guard = next
 }
 
-export const LEAVE_QUESTION = 'יש שינויים שלא נשמרו. לצאת בלי לשמור?'
-
-function mayLeave(): boolean {
-  return !hasUnsaved() || window.confirm(LEAVE_QUESTION)
+/** The guard, when leaving now would lose something. */
+export function unsaved(): LeaveGuard | null {
+  return guard?.dirty() ? guard : null
 }
 
-function changed(): void {
+/** The leave question on the screen; one at a time. */
+export interface LeaveQuestion {
+  text: string
+  leave: () => void
+  stay: () => void
+}
+let question: LeaveQuestion | null = null
+
+function setQuestion(next: LeaveQuestion | null): void {
+  question = next
+  listeners.forEach((listener) => listener())
+}
+
+/** Runs `go` at once, or after "יציאה" when there is something to lose. While the question is open
+ *  nothing else leaves: its first `go` stays the one it asks about. */
+function leaving(go: () => void): void {
+  const lost = unsaved()
+  if (!lost) {
+    go()
+    return
+  }
+  if (question) return
+  setQuestion({
+    text: lost.text,
+    leave: () => {
+      guard = null
+      setQuestion(null)
+      go()
+    },
+    stay: () => setQuestion(null),
+  })
+}
+
+/** The screen of the address on the bar. */
+function show(): void {
+  shownIndex = currentIndex()
+  if (location.pathname === shownPath) return
+  guard = null
   shownPath = location.pathname
   listeners.forEach((listener) => listener())
 }
 
+function replaceWith(path: string): void {
+  if (location.pathname !== path) replaceEntry(path)
+  show()
+}
+
 export function navigate(path: string, { replace = false }: { replace?: boolean } = {}): void {
-  if (path === location.pathname) return
-  if (!mayLeave()) return
-  guard = null
-  if (replace) history.replaceState(null, '', path)
-  else history.pushState(null, '', path)
-  changed()
+  whenSettled(() => {
+    if (path === location.pathname) return
+    leaving(() => {
+      if (replace) replaceEntry(path)
+      else pushEntry(path)
+      show()
+    })
+  })
+}
+
+/** "חזרה" to the screen at `path` (#575): back in the history when it is the entry just under this one;
+ *  otherwise (opened by its address, or from another screen) this entry becomes it. */
+export function returnTo(path: string): void {
+  whenSettled(() => {
+    if (path === location.pathname) return
+    leaving(() => {
+      if (pathUnder() === path) travelTo(currentIndex() - 1, () => replaceWith(path))
+      else replaceWith(path)
+    })
+  })
+}
+
+/** The logo (#576): the site's first entry in this tab, with the list on it, so the next Back leaves the
+ *  site. `then` runs once the list is there. */
+export function goHome(then: () => void): void {
+  whenSettled(() =>
+    leaving(() =>
+      travelTo(0, () => {
+        replaceWith('/')
+        then()
+      }),
+    ),
+  )
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', () => {
-    if (hasUnsaved() && !window.confirm(LEAVE_QUESTION)) {
-      history.pushState(null, '', shownPath) // stay: the address back to the screen shown
+  onArrival((own) => {
+    if (own) return // whoever made the move shows what it leads to
+    if (location.pathname !== shownPath && unsaved()) {
+      // the browser has moved already: first back to the screen shown, address and history alike
+      const wanted = currentIndex()
+      travelTo(shownIndex)
+      leaving(() => travelTo(wanted, show))
       return
     }
-    guard = null
-    changed()
+    show()
   })
   window.addEventListener('beforeunload', (event) => {
-    if (hasUnsaved()) event.preventDefault()
+    if (unsaved()) event.preventDefault()
   })
 }
 
+export function openQuestion(): LeaveQuestion | null {
+  return question
+}
+
+export function useLeaveQuestion(): LeaveQuestion | null {
+  return useSyncExternalStore(subscribe, openQuestion)
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** The address of the screen shown. While the leave question brings the browser back to it, the address
+ *  bar is for a moment another's: the screen, and what was typed in it, must not follow. */
+export function screenPath(): string {
+  return shownPath
+}
+
 export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseRoute(location.pathname))
-  useEffect(() => {
-    const update = () => setRoute(parseRoute(location.pathname))
-    listeners.add(update)
-    return () => {
-      listeners.delete(update)
-    }
-  }, [])
-  return route
+  const path = useSyncExternalStore(subscribe, screenPath)
+  return useMemo(() => parseRoute(path), [path])
 }

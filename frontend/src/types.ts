@@ -64,6 +64,10 @@ export interface CardData extends ListingFields {
   evaluation: Evaluation
   glow: Glow | null
   tier_label: string | null
+  /** The tier's words alone, and why it is not the first (the server's names: a category, "kind" or
+   *  "location"), for the "i"'s details (#580). */
+  tier_words: string | null
+  tier_reasons: string[]
   colours: Colours
   /** The post's source (#500, #533). */
   source: Source

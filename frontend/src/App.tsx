@@ -26,6 +26,7 @@ import {
   refusalWords,
   sameBar,
   withBar,
+  withRestored,
   withSaved,
   withShowAll,
   type Bar,
@@ -35,6 +36,7 @@ import {
 import { ConfirmWindow, NoticeBar, ReportWindow, type Notice } from './components/actions'
 import { BackToTop } from './components/BackToTop'
 import { Card, type CardActions } from './components/Card'
+import { CardGrid } from './components/Peek'
 import { FilterBar } from './components/FilterBar'
 import { Header } from './components/Header'
 import { ListLine } from './components/PhoneBar'
@@ -51,11 +53,11 @@ import {
   withoutCard,
   type Loaded,
 } from './paging'
-import { hasUnsaved, navigate, postPath, setLeaveGuard, useRoute } from './route'
+import { goHome, navigate, postPath, returnTo, setLeaveGuard, unsaved, useLeaveQuestion, useRoute } from './route'
 import { DEFAULT_SORT, forgetListChoices, keepSort, keepViewedOnly, storedSort, storedViewedOnly, type Sort } from './sort'
 import { PasswordScreen, SignIn, SignUp } from './screens/Account'
 import { Admin } from './screens/admin/Admin'
-import { Profile } from './screens/Profile'
+import { Profile, ProfileTop } from './screens/Profile'
 import type { CardData, FlagAnswer, Reference, SessionUser } from './types'
 
 const LOADING_RETRY_MS = 2000
@@ -111,6 +113,31 @@ function forgetBar(): void {
 }
 
 export function App() {
+  return (
+    <>
+      <Site />
+      <LeaveWindow />
+    </>
+  )
+}
+
+/** Leaving a screen that would lose something asks here, whatever it is left by (#574). */
+function LeaveWindow() {
+  const question = useLeaveQuestion()
+  return (
+    question && (
+      <ConfirmWindow
+        title="לצאת בלי לשמור?"
+        text={question.text}
+        action="יציאה"
+        onConfirm={question.leave}
+        onCancel={question.stay}
+      />
+    )
+  )
+}
+
+function Site() {
   const route = useRoute()
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined)
   const [reference, setReference] = useState<Reference | null>(null)
@@ -141,7 +168,6 @@ export function App() {
   const topOnClose = useRef(false)
   const now = useNow()
   const phone = useMedia(PHONE)
-  const openedFromList = useRef(false)
   const viewedOnly = viewedChoice && !!user && !user.must_change_password
   const returnFocusTo = useRef<string | null>(null)
 
@@ -172,7 +198,8 @@ export function App() {
         if (!live) return
         const mine = barOf(profile)
         setSaved(mine)
-        setBarState(storedBar(user.username) ?? withBar(mine))
+        const kept = storedBar(user.username)
+        setBarState(kept ? withRestored(kept, mine) : withBar(mine))
       })
       .catch(() => {
         if (!live) return
@@ -202,7 +229,7 @@ export function App() {
         api
           .cards(bar, PAGE, controller.signal, showHidden, sort, viewedOnly)
           .then((answer) => {
-            setList(firstLoad(answer))
+            setList({ ...firstLoad(answer), asked: { bar, showHidden, viewedOnly } })
             if (topAfterLoad.current) {
               // a shorter list makes the browser stop a smooth scroll half way: finish it, at once
               topAfterLoad.current = false
@@ -240,19 +267,20 @@ export function App() {
   const [pageRetries, setPageRetries] = useState(0)
   const sentinel = useRef<HTMLDivElement>(null)
   const loadMore = useCallback(() => {
-    if (!list || !bar || paging.current) return
+    if (!list?.asked || paging.current) return
     const ids = nextIds(list)
     if (ids.length === 0) return
     paging.current = true
     const from = list.order
+    const { asked } = list // as its first cards were, also when the filter has changed since
     api
-      .cardsById(bar, ids, undefined, showHidden, viewedOnly)
+      .cardsById(asked.bar, ids, undefined, asked.showHidden, asked.viewedOnly)
       .then((page) => setList((current) => (current && current.order === from ? withPage(current, ids, page) : current)))
       .catch(() => window.setTimeout(() => setPageRetries((n) => n + 1), LOADING_RETRY_MS))
       .finally(() => {
         paging.current = false
       })
-  }, [list, bar, showHidden, viewedOnly])
+  }, [list])
   useEffect(() => {
     const target = sentinel.current
     if (!target || !list || list.next >= list.order.length) return
@@ -266,19 +294,13 @@ export function App() {
   const names = useMemo(() => new Map((reference?.areas ?? []).map((area) => [area.number, area.name])), [reference])
 
   const open = useCallback((id: string) => {
-    openedFromList.current = true
     returnFocusTo.current = id
     navigate(postPath(id))
   }, [])
 
   // A post opened from the list closes back to it, as the browser's back does; a post opened by its
-  // own address goes to the list.
-  const close = useCallback(() => {
-    if (openedFromList.current) {
-      openedFromList.current = false
-      history.back()
-    } else navigate('/')
-  }, [])
+  // own address becomes the list (#575).
+  const close = useCallback(() => returnTo('/'), [])
 
   // Closing a post settles its card in the list: a card viewed meanwhile goes below the unviewed
   // ones, one marked as not viewed comes back up (Ron, 2026-10-18; #62). A post opened from the list
@@ -418,14 +440,19 @@ export function App() {
   const listNowForHide = useRef(list)
   listNowForHide.current = list
   const leavesWhenHidden = viewedOnly || (hiding?.on === true && !showHidden)
-  const unhideCard = useCallback((id: string, back?: { card: CardData; at: number }) => {
+  const unhideCard = useCallback((id: string, back?: { card: CardData; at: number; bar?: Bar }) => {
     api
       .unhide(id)
       .then(() => {
         setHiding((current) => current && { ...current, count: Math.max(0, current.count - 1) })
         if (back) {
           setNotice(null)
-          setList((current) => current && withHidden(withCardBack(current, back.card, back.at), id, false))
+          // into the list it was taken from; one asked with another filter since has its own answer
+          setList((current) => {
+            if (!current) return current
+            const same = !back.bar || !current.asked || sameBar(back.bar, current.asked.bar)
+            return withHidden(same ? withCardBack(current, back.card, back.at) : current, id, false)
+          })
         } else setList((current) => current && withHidden(current, id, false))
       })
       .catch((error) => {
@@ -447,7 +474,7 @@ export function App() {
             setNotice({
               text: 'המודעה הוסתרה.',
               undo: true,
-              retry: { label: 'בטל הסתרה', run: () => unhideCard(id, card ? { card, at } : undefined) },
+              retry: { label: 'בטל הסתרה', run: () => unhideCard(id, card ? { card, at, bar: current?.asked?.bar } : undefined) },
             })
             if (openPostId) close()
           } else setList((list) => list && withHidden(list, id, true))
@@ -569,21 +596,21 @@ export function App() {
   }, [])
 
   const askSignOut = () => setSigningOut(true)
+  // the logo shows the list from its top (#576), also when the list is on the screen already
+  const home = () => goHome(() => requestAnimationFrame(() => requestAnimationFrame(() => toTop('auto'))))
+  const signOutWindow = user && signingOut && (
+    <ConfirmWindow
+      title="להתנתק מהחשבון?"
+      text={[unsaved()?.signOut, 'כדי להיכנס שוב צריך שם משתמש וסיסמה.'].filter(Boolean).join(' ')}
+      action="התנתקות"
+      onConfirm={signOut}
+      onCancel={() => setSigningOut(false)}
+    />
+  )
   const header = (
     <>
-      <Header user={user} onProfile={() => setProfileVisits((n) => n + 1)} onSignOut={askSignOut} />
-      {user && signingOut && (
-        <ConfirmWindow
-          title="להתנתק מהחשבון?"
-          text={
-            (hasUnsaved() ? 'יש בפרופיל שינויים שלא נשמרו, והם יאבדו. ' : '') +
-            'כדי להיכנס שוב צריך שם משתמש וסיסמה.'
-          }
-          action="התנתקות"
-          onConfirm={signOut}
-          onCancel={() => setSigningOut(false)}
-        />
-      )}
+      <Header user={user} onProfile={() => setProfileVisits((n) => n + 1)} onSignOut={askSignOut} onHome={home} />
+      {signOutWindow}
     </>
   )
 
@@ -622,7 +649,8 @@ export function App() {
   if (route.name === 'preferences' || route.name === 'password') {
     return (
       <>
-        {header}
+        {/* on a phone the page's own title row stands in the header's place (#572) */}
+        {phone ? signOutWindow : header}
         {user && saved && reference ? (
           <Profile
             saved={saved}
@@ -634,7 +662,8 @@ export function App() {
             onSignOut={askSignOut}
           />
         ) : (
-          <main className="shell screen">
+          <main className="profile">
+            <ProfileTop />
             <p className="empty">טוען…</p>
           </main>
         )}
@@ -686,7 +715,7 @@ export function App() {
               signedInUser && saved
                 ? {
                     on: barState?.before != null,
-                    onChange: (on) => setBarState((state) => state && withShowAll(state, on)),
+                    onChange: (on) => setBarState((state) => state && withShowAll(state, on, saved)),
                   }
                 : undefined
             }
@@ -729,11 +758,11 @@ export function App() {
           </p>
         ) : (
           <>
-            <div className="grid">
+            <CardGrid cards={list.cards} now={now}>
               {list.cards.map((card) => (
-                <Card key={card.id} card={card} now={now} onOpen={open} actions={cardActions} faded={!viewedOnly} />
+                <Card key={card.id} card={card} asked={list.asked?.bar ?? bar ?? emptyBar()} now={now} onOpen={open} actions={cardActions} faded={!viewedOnly} />
               ))}
-            </div>
+            </CardGrid>
             {list.next < list.order.length && <div ref={sentinel} className="sentinel" aria-hidden="true" />}
           </>
         )}

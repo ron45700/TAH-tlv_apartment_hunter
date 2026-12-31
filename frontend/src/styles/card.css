@@ -243,33 +243,6 @@
   opacity: 1;
 }
 
-.info .tip {
-  display: none;
-  position: absolute;
-  top: 34px;
-  left: 0;
-  width: max-content;
-  max-width: min(260px, 70vw);
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: #ffffff;
-  font: 500 0.84rem/1.4 var(--font);
-  text-align: right;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
-}
-
-@media (hover: hover) {
-  .info:hover .tip {
-    display: block;
-  }
-}
-
-.info:focus-visible .tip,
-.info.is-open .tip {
-  display: block;
-}
-
 /* "הסתר" / "בטל הסתרה" (#464–#466, #468, appendix A point 12): a small pill on the photo's
    top-right corner, opposite the "i", in words; nearly opaque, so its words keep their contrast over
    any photo */
@@ -623,6 +596,19 @@
   border-color: var(--fb-line);
 }
 
+/* it leaves the site (#581): the arrow at the word's right */
+.ext {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .btn-wa {
   color: var(--wa);
   border-color: var(--wa-line);
@@ -678,16 +664,6 @@
   .info {
     top: 6px;
     left: 6px;
-  }
-
-  /* The photo sits at the screen's right edge here, so the tip opens leftwards from the "i"'s right
-     edge, across the card, and never past the screen: the "i" ends 112 px from the right edge
-     (gutter 16, padding 12, photo 118, inset 6, width 28), the tip keeps 16 px on the left (Ron,
-     2026-10-18: it was cut, and the page under it moved) */
-  .info .tip {
-    left: auto;
-    right: 0;
-    max-width: min(260px, calc(100vw - 128px));
   }
 
   /* beside the "i" on the 118 px photo: smaller, so "בטל הסתרה" keeps a gap to the "i" */

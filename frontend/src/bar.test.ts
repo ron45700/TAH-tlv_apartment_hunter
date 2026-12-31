@@ -13,7 +13,7 @@ import {
   heldCount,
   immediateEntry,
   currentBar,
-  optionSummary,
+  summaryRows,
   priceWords,
   refusalWords,
   roomsWords,
@@ -24,8 +24,10 @@ import {
   toggleAreas,
   withBar,
   withOption,
+  withRestored,
   withSaved,
   withShowAll,
+  withWomenHidden,
   type Bar,
 } from './bar'
 
@@ -175,16 +177,47 @@ describe('the values in words', () => {
     )
   })
 
-  it('the summary lists every value of an option', () => {
-    expect(optionSummary(filled().room, names)).toEqual([
-      '2 אזורים',
-      'מחיר עד ₪4,000',
-      'חדרים 3–4, חובה',
-      'כניסה עד 1.11',
-      'ללא תיווך',
-      'כולל מודעות לנשים בלבד',
+  it("the profile's summary: a row for each thing set, in order, the value without its label (#573)", () => {
+    expect(summaryRows(filled().room, names)).toEqual([
+      { label: 'אזורים', value: 'הצפון הישן - צפון, הצפון הישן - דרום' },
+      { label: 'מחיר', value: 'עד ₪4,000' },
+      { label: 'חדרים', value: '3–4, חובה' },
+      { label: 'תאריך כניסה', value: 'עד 1.11' },
+      { label: 'תיווך', value: 'ללא' },
+      { label: 'לנשים בלבד', value: 'מוצגות' },
     ])
-    expect(optionSummary({ ...emptyOption(), areas: [30] }, names)).toEqual(['הצפון הישן - צפון'])
+    expect(summaryRows(emptyOption(), names)).toEqual([])
+  })
+
+  it('every row at once, the same order for both kinds; many areas are named in part', () => {
+    const many = new Map([1, 2, 3, 4, 5, 6].map((n) => [n, `אזור-${n}`]))
+    const full = {
+      ...emptyOption(),
+      areas: [1, 2, 3, 4, 5, 6],
+      price_min: 3000,
+      price_max: 6500,
+      rooms: { min: 1, max: 2, level: 'preference' as const },
+      floor: { min: 0, max: null, level: 'critical' as const },
+      size_sqm: { min: 40, max: null, level: 'critical' as const },
+      entry_date: immediateEntry(null),
+      broker: 'critical' as const,
+      parking: 'preference' as const,
+      balcony: 'critical' as const,
+      hide_women_only: false,
+    }
+    expect(summaryRows(full, many).map(({ label, value }) => `${label}: ${value}`)).toEqual([
+      'אזורים: אזור-1, אזור-2, ועוד 4',
+      'מחיר: ₪3,000–₪6,500',
+      'חדרים: 1–2',
+      'קומה: מ-קרקע, חובה',
+      'גודל: מ-40 מ״ר, חובה',
+      'תאריך כניסה: מיידי',
+      'תיווך: ללא, חובה',
+      'חניה: יש',
+      'מרפסת: יש, חובה',
+      'לנשים בלבד: מוצגות',
+    ])
+    expect(summaryRows({ ...full, areas: [1, 2, 3] }, many)[0].value).toBe('אזור-1, אזור-2, אזור-3')
   })
 })
 
@@ -227,38 +260,70 @@ describe('an invalid bar in words', () => {
   })
 })
 
-describe('"הצגת הכל, בלי ההעדפות" (#557)', () => {
-  const mine: Bar = {
-    room: { ...emptyBar().room, enabled: true, areas: [3, 5], price_max: 4000, hide_women_only: true },
+describe('"הצגת הכל, בלי ההעדפות" (#557, #577)', () => {
+  const women = (bar: Bar) => [bar.room.hide_women_only, bar.whole_apartment.hide_women_only]
+  const saved: Bar = {
+    room: { ...emptyBar().room, areas: [3, 5], price_max: 4000, hide_women_only: true },
     whole_apartment: { ...emptyBar().whole_apartment, enabled: false, price_max: 8000, hide_women_only: false },
     include_sublets: false,
   }
+  /** The filter in use, its "women only" changed for now: the other way round for each kind. */
+  const mine: Bar = {
+    ...saved,
+    room: { ...saved.room, price_max: 3000, hide_women_only: false },
+    whole_apartment: { ...saved.whole_apartment, hide_women_only: true },
+  }
 
-  it('on: both kinds and sublets, no other value, each hide_women_only as it was', () => {
-    const { bar, before } = withShowAll(withBar(mine), true)
+  it('on: both kinds and sublets, no other value, "women only" each as the profile has it', () => {
+    const { bar, before } = withShowAll(withBar(mine), true, saved)
     expect(bar.include_sublets).toBe(true)
     expect(bar.room).toEqual({ ...emptyBar().room, enabled: true, hide_women_only: true })
     expect(bar.whole_apartment).toEqual({ ...emptyBar().whole_apartment, enabled: true, hide_women_only: false })
     expect(before).toBe(mine)
   })
 
-  it('off: the bar as it was; pressed twice, still that one', () => {
-    const on = withShowAll(withShowAll(withBar(mine), true), true)
-    expect(withShowAll(on, false)).toEqual({ bar: mine, before: null })
+  it('off: the bar as it was, its own "women only" too; pressed twice, still that one', () => {
+    const on = withShowAll(withShowAll(withBar(mine), true, saved), true, saved)
+    expect(withShowAll(on, false, saved)).toEqual({ bar: mine, before: null })
+  })
+
+  it('writes nothing into the profile', () => {
+    const was = structuredClone(saved)
+    withShowAll(withShowAll(withBar(mine), true, saved), false, saved)
+    expect(saved).toEqual(was)
   })
 
   it('a value changed while it is on turns it off and keeps what is on the screen', () => {
-    const on = withShowAll(withBar(mine), true)
+    const on = withShowAll(withBar(mine), true, saved)
     const changed = { ...on.bar, include_sublets: false }
     expect(withBar(changed)).toEqual({ bar: changed, before: null })
-    expect(withShowAll(withBar(changed), false).bar).toBe(changed)
+    expect(withShowAll(withBar(changed), false, saved).bar).toBe(changed)
+  })
+
+  it('the profile\'s "women only" changed while it is on: the list follows, the filter behind it stays', () => {
+    const on = withShowAll(withBar(mine), true, saved)
+    const next = withWomenHidden(saved, true)
+    const followed = withSaved(on, saved, next)
+    expect(women(followed.bar)).toEqual([true, true])
+    expect(followed.bar.include_sublets).toBe(true)
+    expect(withShowAll(followed, false, next).bar).toBe(mine)
+  })
+
+  it('kept in the tab while it is on, and the profile changed meanwhile: right when it comes back', () => {
+    const on = withShowAll(withBar(mine), true, saved)
+    const next = withWomenHidden(saved, false)
+    const back = withRestored(on, next)
+    expect(women(back.bar)).toEqual([false, false])
+    expect(back.before).toBe(mine)
+    const plain = withBar(mine)
+    expect(withRestored(plain, next)).toBe(plain)
   })
 
   it('preferences saved meanwhile: it goes back to the new ones if it stood on the old', () => {
-    const next = { ...mine, include_sublets: true }
-    const on = withShowAll(withBar(mine), true)
-    expect(withSaved(on, mine, next)).toEqual({ bar: on.bar, before: next })
-    expect(withSaved(withBar(mine), mine, next)).toEqual({ bar: next, before: null })
-    expect(withSaved(withBar(next), mine, mine).bar).toBe(next)
+    const next = { ...saved, include_sublets: true }
+    const on = withShowAll(withBar(saved), true, saved)
+    expect(withSaved(on, saved, next)).toEqual({ bar: on.bar, before: next })
+    expect(withSaved(withBar(saved), saved, next)).toEqual({ bar: next, before: null })
+    expect(withSaved(withBar(next), saved, saved).bar).toBe(next)
   })
 })

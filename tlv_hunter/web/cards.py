@@ -133,6 +133,8 @@ def card_payload(
         "evaluation": _evaluation(evaluation),
         "glow": glow(evaluation, profile),
         "tier_label": tier_label(listing, evaluation, profile),
+        "tier_words": tier_words(evaluation, profile),
+        "tier_reasons": list(tier_reasons(listing, evaluation, profile)),
         "colours": dict(field_colours(listing, evaluation)),
         **listing_json(listing, area_names),
         "source": source_of(shown.post),
@@ -146,17 +148,26 @@ def card_payload(
     }
 
 
-def tier_label(listing: Listing, evaluation: Evaluation, profile: Profile) -> str | None:
-    """The "i"'s words (#323): the tier and, below the first, why. `None` for a post not shown."""
+def tier_words(evaluation: Evaluation, profile: Profile) -> str | None:
+    """The tier alone, in words (#323): the head of the "i"'s details (#580). `None` for a post not
+    shown."""
     if not evaluation.shown or evaluation.tier is None:
         return None
-    if evaluation.tier == "preferences_met":
-        return TIER_WORDS["preferences_met"] if glow(evaluation, profile) else NO_PREFERENCE
+    if evaluation.tier == "preferences_met" and not glow(evaluation, profile):
+        return NO_PREFERENCE
+    return TIER_WORDS[evaluation.tier]
+
+
+def tier_label(listing: Listing, evaluation: Evaluation, profile: Profile) -> str | None:
+    """The tier's words and, below the first tier, why, in one line (#323): the opened post's line
+    and the card's accessible name. `None` for a post not shown."""
+    head = tier_words(evaluation, profile)
+    if head is None:
+        return None
     reasons = [
         _reason_words(name, listing, evaluation)
         for name in tier_reasons(listing, evaluation, profile)
     ]
-    head = TIER_WORDS[evaluation.tier]
     return f"{head}: {', '.join(reasons)}" if reasons else head
 
 

@@ -3,9 +3,9 @@
 // account. Sign-up has no "use my current filter" box (#336): a new user starts with #268's defaults.
 // The forced change is the only screen reachable while it is due (Gate C, `Session`); the same form
 // serves a change the user chooses (from the profile page).
-import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { ApiError, api } from '../api'
-import { navigate } from '../route'
+import { navigate, returnTo, setLeaveGuard } from '../route'
 import type { SessionUser } from '../types'
 
 const MIN_PASSWORD = 8 // #262
@@ -40,10 +40,22 @@ function go(path: string) {
   }
 }
 
-function Screen({ title, lead, children }: { title: string; lead?: ReactNode; children: ReactNode }) {
+function Screen({
+  title,
+  lead,
+  back,
+  children,
+}: {
+  title: string
+  lead?: ReactNode
+  /** A way back, on a small tab over the card's top right corner. */
+  back?: ReactNode
+  children: ReactNode
+}) {
   return (
     <main className="shell screen">
-      <div className="formcard">
+      <div className={back ? 'formcard has-back' : 'formcard'}>
+        {back}
         <h1>{title}</h1>
         {lead && <p className="lead">{lead}</p>}
         {children}
@@ -254,6 +266,19 @@ export function PasswordScreen({
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
 
+  // Anything typed is lost on leaving, so leaving asks (#574); a forced change has nowhere to leave to.
+  const typed = useRef(false)
+  typed.current = current !== '' || next !== '' || again !== ''
+  useEffect(() => {
+    if (forced) return
+    setLeaveGuard({
+      dirty: () => typed.current,
+      text: 'מה שהוקלד לא יישמר, והסיסמה לא תשתנה.',
+      signOut: 'מה שהוקלד לא יישמר.',
+    })
+    return () => setLeaveGuard(null)
+  }, [forced])
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (busy) return
@@ -280,6 +305,22 @@ export function PasswordScreen({
     <Screen
       title={forced ? 'בחירת סיסמה חדשה' : 'שינוי סיסמה'}
       lead={forced ? 'הסיסמה שלכם אופסה. כדי להמשיך, בחרו סיסמה חדשה.' : 'אחרי השינוי, החיבורים שלכם במכשירים אחרים יסתיימו.'}
+      back={
+        !forced && (
+          <a
+            className="backtab"
+            href="/preferences"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+              event.preventDefault()
+              returnTo('/preferences')
+            }}
+          >
+            <span className="chev-back" aria-hidden="true" />
+            חזרה לפרופיל
+          </a>
+        )
+      }
     >
       {done && !forced ? (
         <p className="formok" role="status">
@@ -318,17 +359,13 @@ export function PasswordScreen({
           </button>
         </form>
       )}
-      <p className="formfoot">
-        {forced ? (
+      {forced && (
+        <p className="formfoot">
           <button type="button" className="linkbtn" onClick={onSignOut}>
             התנתק
           </button>
-        ) : (
-          <a href="/preferences" onClick={go('/preferences')}>
-            חזרה לפרופיל
-          </a>
-        )}
-      </p>
+        </p>
+      )}
     </Screen>
   )
 }

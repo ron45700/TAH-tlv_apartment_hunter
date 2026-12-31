@@ -4,6 +4,7 @@
 // colours are the API's (#308, #309, #322); only the green chips are shown closed (#326), with the
 // red "women only" icon, the important-missing badge and the orange location line.
 import type { MouseEvent } from 'react'
+import type { Bar } from '../bar'
 import {
   closedChips,
   formatEntry,
@@ -23,7 +24,7 @@ import { hideOffer } from '../paging'
 import { postPath } from '../route'
 import type { CardData, Colour, Kind } from '../types'
 import { Carousel } from './Carousel'
-import { InfoButton } from './InfoButton'
+import { WhyButton } from './Why'
 
 /** A signed-in user's actions (build step 6); absent for a guest, who has no report button. */
 export interface CardActions {
@@ -36,6 +37,8 @@ export interface CardActions {
 
 interface Props {
   card: CardData
+  /** The filter the card was evaluated with (#580). */
+  asked: Bar
   now: Date
   onOpen: (id: string) => void
   actions?: CardActions
@@ -53,7 +56,7 @@ export const COLOUR_WORDS: Record<Colour, string> = {
   missing: 'חסר',
 }
 
-export function Card({ card, now, onOpen, actions, faded = true }: Props) {
+export function Card({ card, asked, now, onOpen, actions, faded = true }: Props) {
   const kind = card.apartment_kind.value
   const corrected = new Set(card.evaluation.corrected)
   const line = kindLine(kind, card.evaluation.kind_marked, card.evaluation.option, card.post_nature === 'sublet_offer')
@@ -71,17 +74,19 @@ export function Card({ card, now, onOpen, actions, faded = true }: Props) {
 
   return (
     <article
+      data-card={card.id}
       className={`card ${card.glow ? `glow-${card.glow}` : 'glow-none'}${card.viewed && faded ? ' is-viewed' : ''}${card.hidden ? ' is-hidden' : ''}`}
     >
       <a
         className="open"
         href={postPath(card.id)}
+        draggable={false}
         onClick={open}
         aria-label={`פתיחת המודעה${card.viewed ? ', נצפתה' : ''}${card.hidden ? ', מוסתרת' : ''}${card.tier_label ? `. ${card.tier_label}` : ''}`}
       />
       <div className="media">
         <Carousel photos={card.photos} videos={card.videos} variant="card" source={card.source} />
-        {card.tier_label && <InfoButton label={card.tier_label} />}
+        {card.tier_words && <WhyButton card={card} asked={asked} />}
         {/* "הסתר" on the photo's top-right corner, opposite the "i", so the foot stays as it is
             (#341, #351; #468, appendix A point 12); "בטל הסתרה" in the same place */}
         {offer && actions && (
@@ -178,13 +183,9 @@ export function Card({ card, now, onOpen, actions, faded = true }: Props) {
               with no mobile number's WhatsApp) leaves no gap. In the right-to-left row the first
               in order sits furthest right, so the report button comes last (#328, #338). */}
           <div className="acts">
-            <a className="btn-o btn-fb" href={card.permalink} target="_blank" rel="noopener noreferrer">
-              {SOURCE_WORDS[card.source]}
-            </a>
+            <LinkOut className="btn-o btn-fb" href={card.permalink} words={SOURCE_WORDS[card.source]} />
             {card.whatsapp && (
-              <a className="btn-o btn-wa" href={card.whatsapp} target="_blank" rel="noopener noreferrer">
-                וואטסאפ
-              </a>
+              <LinkOut className="btn-o btn-wa" href={card.whatsapp} words="וואטסאפ" />
             )}
             {actions && (
               <button
@@ -201,6 +202,24 @@ export function Card({ card, now, onOpen, actions, faded = true }: Props) {
         </div>
       </div>
     </article>
+  )
+}
+
+/** A link that leaves the site (#581): a small outward arrow to the right of its word. */
+function LinkOut({ className, href, words }: { className: string; href: string; words: string }) {
+  return (
+    <a
+      className={className}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${words}, נפתח בכרטיסייה חדשה`}
+    >
+      <svg className="ext" viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M1.5 8.5 8.3 1.7M3.4 1.6h5v5" />
+      </svg>
+      {words}
+    </a>
   )
 }
 

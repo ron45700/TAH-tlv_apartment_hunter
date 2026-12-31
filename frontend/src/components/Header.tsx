@@ -14,6 +14,8 @@ interface Props {
   onProfile: () => void
   /** Asks first (#568). */
   onSignOut: () => void
+  /** The logo (#576). */
+  onHome: () => void
 }
 
 /** A press that stays in this tab. */
@@ -29,7 +31,7 @@ function go(path: string) {
   }
 }
 
-export function Header({ user, onProfile, onSignOut }: Props) {
+export function Header({ user, onProfile, onSignOut, onHome }: Props) {
   return (
     <header className="appbar">
       <div className="shell appbar-row">
@@ -46,7 +48,17 @@ export function Header({ user, onProfile, onSignOut }: Props) {
           )}
           {user && <AccountButton user={user} onProfile={onProfile} onSignOut={onSignOut} />}
         </div>
-        <a className="logo" href="/" onClick={go('/')} aria-label="TLV Apartment Hunter, לעמוד הראשי" dir="ltr">
+        <a
+          className="logo"
+          href="/"
+          onClick={(event) => {
+            if (!plain(event)) return
+            event.preventDefault()
+            onHome()
+          }}
+          aria-label="TLV Apartment Hunter, לעמוד הראשי"
+          dir="ltr"
+        >
           <LogoMark />
           <span className="word">
             <span className="w1">TLV</span>{' '}
@@ -60,7 +72,7 @@ export function Header({ user, onProfile, onSignOut }: Props) {
 
 /** The account button (#563): one pill, two controls. The avatar and the name go to the profile; the
  *  chevron opens the menu. While a password change is due there is no profile to go to, only signing out. */
-function AccountButton({ user, onProfile, onSignOut }: { user: SessionUser } & Omit<Props, 'user'>) {
+function AccountButton({ user, onProfile, onSignOut }: { user: SessionUser } & Omit<Props, 'user' | 'onHome'>) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const chevron = useRef<HTMLButtonElement>(null)

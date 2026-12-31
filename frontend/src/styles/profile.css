@@ -10,9 +10,39 @@
   padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
 }
 
+/* it stays at the top while the page scrolls, under the header where there is one; on a phone, where it
+   stands in the header's place, it keeps clear of the notch (#572) */
 .profile-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   background: var(--card);
   border-bottom: 1px solid var(--line);
+}
+
+/* a focused control is never under it (WCAG 2.4.11) */
+html:has(.profile-top) {
+  scroll-padding-top: 64px;
+}
+
+@media (max-width: 699.98px) {
+  .profile-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  html:has(.profile-top) {
+    scroll-padding-top: calc(64px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* "back", to the right: a chevron drawn in CSS, as .chev */
+.chev-back {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: solid currentcolor;
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
 }
 
 /* the title in the middle, whatever the button's width */
@@ -24,7 +54,18 @@
 }
 
 .profile-top .barbtn {
+  position: relative;
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 44 px to touch without growing */
+.profile-top .barbtn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
 }
 
 .profile-top h1 {
@@ -79,7 +120,9 @@
   height: 25px;
   padding: 2px 14px 0;
   border-radius: 13px 13px 0 0;
-  background: var(--group);
+  /* the dashes where it joins the tabs' ground, clear of the curves at its sides */
+  background: repeating-linear-gradient(90deg, #9fb4bc 0 4px, transparent 4px 8px) center calc(100% - 4px) /
+    calc(100% - 28px) 1px no-repeat var(--group);
   color: #0b5a70;
   font-weight: 700;
   font-size: 0.84rem;
@@ -132,39 +175,82 @@
   padding-bottom: 0;
 }
 
+/* the heading over the account's own boxes (#573) */
+.profile-sub {
+  margin: 24px 0 2px;
+  font-size: 1.32rem;
+  text-align: center;
+}
+
+.panel-box > h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
 .summary dl {
   margin: 0;
 }
 
-.summary dl > div {
-  display: grid;
-  grid-template-columns: 8.4rem minmax(0, 1fr);
-  gap: 4px 12px;
-  padding: 9px 0;
+.summary-kind {
+  padding: 10px 0 6px;
   border-top: 1px solid #efece6;
 }
 
-.summary dl > div:first-child {
+h2 + .summary-kind {
   border-top: 0;
+  padding-top: 4px;
 }
 
-.summary dl > div:last-child {
-  padding-bottom: 0;
+.summary-kind h3 {
+  margin: 0;
+  color: #24508f;
+  font-size: 0.95rem;
+}
+
+.summary-kind dl,
+.summary-kind p {
+  margin: 0;
+  margin-inline-start: 20px;
+}
+
+.summary-kind p {
+  padding: 3px 0;
+}
+
+.summary dl > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 0.93rem;
 }
 
 .summary dt {
-  font-weight: 600;
+  color: var(--muted);
 }
 
 .summary dd {
   margin: 0;
-  color: var(--muted);
+}
+
+.summary-sublets {
+  padding-top: 9px;
+  border-top: 1px solid #efece6;
+}
+
+.summary-sublets dt {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .panel-note.is-unsaved {
   margin-top: 10px;
   color: var(--amber-ink);
   font-weight: 600;
+}
+
+.telegram .tg-about {
+  margin: 0 0 10px;
 }
 
 .telegram .mainbtn {
@@ -268,6 +354,10 @@
   .profile-side {
     display: grid;
     gap: 14px;
+  }
+
+  .profile-sub {
+    margin: 6px 0 -4px;
   }
 
   .profile-panel.is-sublet {

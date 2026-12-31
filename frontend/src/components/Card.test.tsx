@@ -3,6 +3,7 @@
 // report; an absent button leaves nothing behind. Rendered to static markup in Node (no DOM).
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { emptyBar } from '../bar'
 import type { CardData, Marked } from '../types'
 import { Card, type CardActions } from './Card'
 
@@ -46,6 +47,8 @@ function card(whatsapp: string | null, viewed?: boolean): CardData {
     },
     glow: null,
     tier_label: null,
+    tier_words: null,
+    tier_reasons: [],
     colours: {},
     source: 'facebook',
     text: 'דירה',
@@ -75,12 +78,12 @@ describe('the button row (#351)', () => {
   const now = new Date('2026-10-14T09:00:00Z')
 
   it('holds Facebook then WhatsApp in order: from the left, WhatsApp then Facebook', () => {
-    const markup = renderToStaticMarkup(<Card card={card('https://wa.me/972541234567')} now={now} onOpen={() => {}} />)
+    const markup = renderToStaticMarkup(<Card asked={emptyBar()} card={card('https://wa.me/972541234567')} now={now} onOpen={() => {}} />)
     expect(buttons(markup)).toEqual(['btn-fb', 'btn-wa'])
   })
 
   it("leaves no place for an absent WhatsApp or a guest's report", () => {
-    const markup = renderToStaticMarkup(<Card card={card(null)} now={now} onOpen={() => {}} />)
+    const markup = renderToStaticMarkup(<Card asked={emptyBar()} card={card(null)} now={now} onOpen={() => {}} />)
     expect(buttons(markup)).toEqual(['btn-fb'])
     expect(acts(markup)).not.toMatch(/slot|rep/) // no empty place is kept
   })
@@ -91,7 +94,7 @@ describe('build step 6: the report button and the viewed state', () => {
 
   it("puts a signed-in user's report button furthest left (#328, #351)", () => {
     const markup = renderToStaticMarkup(
-      <Card card={card('https://wa.me/972541234567', false)} now={now} onOpen={() => {}} actions={signedIn} />,
+      <Card asked={emptyBar()} card={card('https://wa.me/972541234567', false)} now={now} onOpen={() => {}} actions={signedIn} />,
     )
     expect(buttons(markup)).toEqual(['btn-fb', 'btn-wa', 'btn-rep'])
     expect(acts(markup)).toContain('>דיווח<')
@@ -99,16 +102,16 @@ describe('build step 6: the report button and the viewed state', () => {
   })
 
   it('packs the report button beside Facebook when there is no WhatsApp', () => {
-    const markup = renderToStaticMarkup(<Card card={card(null, false)} now={now} onOpen={() => {}} actions={signedIn} />)
+    const markup = renderToStaticMarkup(<Card asked={emptyBar()} card={card(null, false)} now={now} onOpen={() => {}} actions={signedIn} />)
     expect(buttons(markup)).toEqual(['btn-fb', 'btn-rep'])
   })
 
   it('dims a viewed card and says "נצפה" in words; an unviewed one says nothing', () => {
-    const viewed = renderToStaticMarkup(<Card card={card(null, true)} now={now} onOpen={() => {}} actions={signedIn} />)
+    const viewed = renderToStaticMarkup(<Card asked={emptyBar()} card={card(null, true)} now={now} onOpen={() => {}} actions={signedIn} />)
     expect(viewed).toMatch(/class="card glow-none is-viewed"/)
     expect(viewed).toContain('<span class="seen">נצפה</span>')
     expect(viewed).toMatch(/aria-label="פתיחת המודעה, נצפתה"/)
-    const fresh = renderToStaticMarkup(<Card card={card(null, false)} now={now} onOpen={() => {}} actions={signedIn} />)
+    const fresh = renderToStaticMarkup(<Card asked={emptyBar()} card={card(null, false)} now={now} onOpen={() => {}} actions={signedIn} />)
     expect(fresh).not.toContain('נצפה')
     expect(fresh).not.toContain('is-viewed')
   })
@@ -118,7 +121,7 @@ describe('hiding (#464–#466, #468): the pill on the photo, the tag, the faded 
   const now = new Date('2026-10-14T09:00:00Z')
   const pill = (markup: string) => /<button type="button" class="hidepill">([^<]*)<\/button>/.exec(markup)?.[1] ?? null
   const render = (data: CardData, actions?: CardActions) =>
-    renderToStaticMarkup(<Card card={data} now={now} onOpen={() => {}} actions={actions} />)
+    renderToStaticMarkup(<Card asked={emptyBar()} card={data} now={now} onOpen={() => {}} actions={actions} />)
   const tiered = (tier: 'preferences_met' | 'critical_met' | 'unknown', viewed: boolean, hidden = false): CardData => {
     const base = card(null, viewed)
     return { ...base, hidden, evaluation: { ...base.evaluation, tier } }
@@ -157,7 +160,7 @@ describe('a Yad2 card', () => {
   }
 
   it('names its source in the kind row and links to the listing as "יד2"', () => {
-    const html = renderToStaticMarkup(<Card card={yad2} now={new Date('2026-10-14T09:00:00Z')} onOpen={() => {}} />)
+    const html = renderToStaticMarkup(<Card asked={emptyBar()} card={yad2} now={new Date('2026-10-14T09:00:00Z')} onOpen={() => {}} />)
     expect(html).toContain('<span class="src src-yad2">יד2</span>')
     expect(html).toContain('href="https://www.yad2.co.il/realestate/item/tel-aviv-area/p0000001"')
     expect(html).not.toContain('פייסבוק')
@@ -165,13 +168,22 @@ describe('a Yad2 card', () => {
   })
 
   it('shows the neighbourhood and street Yad2 gave, not the names of the areas', () => {
-    const html = renderToStaticMarkup(<Card card={yad2} now={new Date('2026-10-14T09:00:00Z')} onOpen={() => {}} />)
+    const html = renderToStaticMarkup(<Card asked={emptyBar()} card={yad2} now={new Date('2026-10-14T09:00:00Z')} onOpen={() => {}} />)
     expect(html).toContain('נווה עופר, תל כביר · שלמה 12')
     expect(html).not.toContain('רחוב אחר')
   })
 
   it('a Facebook card names its source too', () => {
-    const html = renderToStaticMarkup(<Card card={card(null)} now={new Date('2026-10-14T09:00:00Z')} onOpen={() => {}} />)
+    const html = renderToStaticMarkup(<Card asked={emptyBar()} card={card(null)} now={new Date('2026-10-14T09:00:00Z')} onOpen={() => {}} />)
     expect(html).toContain('<span class="src src-facebook">פייסבוק</span>')
+  })
+})
+
+describe('the links out (#581)', () => {
+  it('an arrow before the word, hidden from a screen reader, and a name that says a new tab opens', () => {
+    const html = renderToStaticMarkup(<Card asked={emptyBar()} card={card('https://wa.me/1')} now={new Date('2026-10-14T10:00:00Z')} onOpen={() => {}} />)
+    expect(html).toMatch(/aria-label="פייסבוק, נפתח בכרטיסייה חדשה"><svg class="ext"[^>]*aria-hidden="true">.*?<\/svg>פייסבוק<\/a>/)
+    expect(html).toMatch(/aria-label="וואטסאפ, נפתח בכרטיסייה חדשה"><svg class="ext"/)
+    expect(html.match(/class="ext"/g)).toHaveLength(2)
   })
 })

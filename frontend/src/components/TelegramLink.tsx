@@ -102,7 +102,16 @@ export function TelegramLink({ admin }: { admin: boolean }) {
   const said = problem ?? alerts.problem
   return (
     <section className="panel-box telegram" aria-labelledby="telegram-title">
-      <h2 id="telegram-title">טלגרם</h2>
+      <h3 id="telegram-title">טלגרם</h3>
+      {(view.state === 'linked' || view.state === 'unlinked' || view.state === 'code') && (
+        <p className="panel-note tg-about">
+          מקבלים הודעה מהבוט בטלגרם על כל מודעה חדשה שמתאימה להעדפות שלך.
+          <br />
+          {view.state === 'linked'
+            ? 'אפשר להשתיק את ההתראות בכל רגע ולהישאר מחובר.'
+            : 'אחרי הקישור אפשר להשתיק את ההתראות בכל רגע.'}
+        </p>
+      )}
       {view.state === 'loading' && <p className="panel-note">טוען…</p>}
       {view.state === 'failed' && <p className="panel-note">מצב הקישור לא נטען.</p>}
       {view.state === 'linked' && (
@@ -115,19 +124,16 @@ export function TelegramLink({ admin }: { admin: boolean }) {
           </div>
           <p className="panel-note" id="telegram-line">
             {alerts.on
-              ? `מקושר מאז ${israelTime(view.since)}. התראה על כל מודעה חדשה שמתאימה להעדפות תגיע לטלגרם.`
+              ? `מקושר מאז ${israelTime(view.since)}.`
               : 'ההתראות מושתקות והקישור נשמר. מודעות שנכנסות בזמן ההשתקה לא יישלחו גם אחרי שתפעילו שוב.' +
                 (admin ? ' הסיכום היומי והתראות התקלה ממשיכים להגיע.' : '')}
           </p>
         </>
       )}
       {view.state === 'unlinked' && (
-        <>
-          <p className="panel-note">קבלו התראה בטלגרם על כל מודעה חדשה שמתאימה להעדפות.</p>
-          <button type="button" className="mainbtn" disabled={busy} onClick={makeCode}>
-            קישור לטלגרם
-          </button>
-        </>
+        <button type="button" className="mainbtn" disabled={busy} onClick={makeCode}>
+          קישור לטלגרם
+        </button>
       )}
       {view.state === 'code' && (
         <>

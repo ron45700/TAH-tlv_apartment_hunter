@@ -15,6 +15,35 @@
   box-shadow: 0 10px 30px rgb(29 35 43 / 0.06);
 }
 
+/* The way back (#574): a small tab over the card's top right corner, one shape with it; dashes where they
+   meet. 44 px high, all of it to touch. */
+.formcard.has-back {
+  position: relative;
+  margin-top: 44px;
+  border-start-start-radius: 0;
+}
+
+.backtab {
+  position: absolute;
+  bottom: 100%;
+  right: -1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin-bottom: -1px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: repeating-linear-gradient(90deg, #cdd3d7 0 4px, transparent 4px 8px) bottom / 100% 1px no-repeat
+    var(--card);
+  color: #0b4d5e;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+
 .formcard h1 {
   margin: 0 0 6px;
   font-size: 1.5rem;

@@ -11,10 +11,10 @@ import {
   OPTIONS,
   OPTION_NAMES,
   copyFromOther,
-  optionSummary,
   other,
   refusalWords,
   sameBar,
+  summaryRows,
   withOption,
   type Bar,
   type OptionName,
@@ -26,7 +26,7 @@ import { TelegramLink } from '../components/TelegramLink'
 import { useGlide } from '../components/useGlide'
 import { useInstant } from '../components/useInstant'
 import { ProfileSaver } from '../profileSaver'
-import { navigate, setLeaveGuard } from '../route'
+import { navigate, returnTo, setLeaveGuard } from '../route'
 import type { AreaGroup } from '../types'
 
 interface Props {
@@ -70,7 +70,11 @@ export function Profile({ saved, onSaved, groups, names, admin, visit, onSignOut
   const dirty = !sameBar(draft, saver.saved)
 
   useEffect(() => {
-    setLeaveGuard(() => !sameBar(saver.draft, saver.saved))
+    setLeaveGuard({
+      dirty: () => !sameBar(saver.draft, saver.saved),
+      text: 'השינויים בהעדפות לא יישמרו.',
+      signOut: 'יש בפרופיל שינויים שלא נשמרו, והם יאבדו.',
+    })
     return () => setLeaveGuard(null)
   }, [saver])
   useEffect(() => setTab('general'), [visit])
@@ -107,14 +111,7 @@ export function Profile({ saved, onSaved, groups, names, admin, visit, onSignOut
   )
   return (
     <main className="profile">
-      <div className="profile-top">
-        <div className="shell">
-          <button type="button" className="barbtn" onClick={() => navigate('/')}>
-            חזרה
-          </button>
-          <h1>הפרופיל שלי</h1>
-        </div>
-      </div>
+      <ProfileTop />
       <div className="shell profile-body">
         <ProfileTabs ids={ids} tab={tab} onTab={setTab} />
         {/* always drawn: a link code on the screen, or a save on its way, outlives a look at another tab */}
@@ -124,9 +121,10 @@ export function Profile({ saved, onSaved, groups, names, admin, visit, onSignOut
             <Summary saved={saver.saved} dirty={dirty} names={names} />
             <div className="profile-side">
               <WomenBox saved={saver.saved} save={(hide) => saver.saveWomenHidden(hide)} />
+              <h2 className="profile-sub">הגדרות</h2>
               <TelegramLink admin={admin} />
               <section className="panel-box" aria-labelledby={`${ids}-own`}>
-                <h2 id={`${ids}-own`}>אישי</h2>
+                <h3 id={`${ids}-own`}>אישי</h3>
                 <div className="box-row is-packed">
                   <button type="button" className="barbtn is-amber" onClick={() => navigate('/password')}>
                     שינוי סיסמה
@@ -163,6 +161,22 @@ export function Profile({ saved, onSaved, groups, names, admin, visit, onSignOut
       </div>
       {tab !== 'general' && <SaveFoot draft={draft} dirty={dirty} saving={saving} onSave={save} />}
     </main>
+  )
+}
+
+/** The page's own title row, at the top while the page scrolls. On a phone it stands in the site's
+ *  header's place (#572), so it is drawn while the profile loads, or fails to, as well. */
+export function ProfileTop() {
+  return (
+    <div className="profile-top">
+      <div className="shell">
+        <button type="button" className="barbtn" onClick={() => returnTo('/')}>
+          <span className="chev-back" aria-hidden="true" />
+          חזרה
+        </button>
+        <h1>הפרופיל שלי</h1>
+      </div>
+    </div>
   )
 }
 
@@ -214,13 +228,27 @@ function Summary({ saved, dirty, names }: { saved: Bar; dirty: boolean; names: R
   return (
     <section className="panel-box summary" aria-labelledby="summary-title">
       <h2 id="summary-title">סיכום ההעדפות שלי</h2>
-      <dl>
-        {KINDS.map((name) => (
-          <div key={name}>
-            <dt>{OPTION_NAMES[name]}</dt>
-            <dd>{saved[name].enabled ? optionSummary(saved[name], names).join(' · ') || 'בלי סינון' : 'החיפוש כבוי'}</dd>
-          </div>
-        ))}
+      {KINDS.map((name) => {
+        const rows = saved[name].enabled ? summaryRows(saved[name], names) : []
+        return (
+          <section key={name} className="summary-kind" aria-labelledby={`summary-${name}`}>
+            <h3 id={`summary-${name}`}>{OPTION_NAMES[name]}</h3>
+            {rows.length ? (
+              <dl>
+                {rows.map(({ label, value }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p>{saved[name].enabled ? 'בלי סינון' : 'החיפוש כבוי'}</p>
+            )}
+          </section>
+        )
+      })}
+      <dl className="summary-sublets">
         <div>
           <dt>סאבלטים</dt>
           <dd>{saved.include_sublets ? 'מוצגים' : 'לא מוצגים'}</dd>
